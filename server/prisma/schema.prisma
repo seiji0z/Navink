@@ -1,0 +1,189 @@
+generator client {
+  provider = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-1.1.x", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// Converted from provided SQL schema
+enum Role {
+  STUDENT
+  STAFF
+  ADMIN
+}
+
+model AuthUser {
+  id           String   @id @db.VarChar(36)
+  email        String   @unique @db.VarChar(255)
+  passwordHash String   @db.Text
+  role         Role     @default(STUDENT)
+  createdAt    DateTime @default(now())
+
+  Student Student?
+  Staff   Staff?
+
+  @@map("AuthUser")
+}
+
+model Staff {
+  user_id     String    @id @db.VarChar(36)
+  full_name   String?   @db.VarChar(255)
+  access_level String?  @db.VarChar(255)
+  email       String?   @db.Text
+
+  authUser    AuthUser  @relation(fields: [user_id], references: [id])
+
+  Settings    Settings[] @relation("SettingsUpdatedBy")
+  Notification Notification[]
+  Audit_Log    Audit_Log[]
+  Print_Transaction Print_Transaction[]
+
+  @@map("Staff")
+}
+
+model Student {
+  user_id      String   @id @db.VarChar(36)
+  full_name    String?  @db.VarChar(255)
+  course       String?  @db.VarChar(255)
+  year_level   Int?
+  profile_photo String? @db.VarChar(255)
+  token_balance Int?
+  email        String?  @db.Text
+
+  authUser     AuthUser @relation(fields: [user_id], references: [id])
+
+  Print_Request Print_Request[]
+
+  @@map("Student")
+}
+
+model Settings {
+  setting_id   Int      @id @default(autoincrement())
+  setting_key  String?  @db.Text
+  setting_value String? @db.Text
+  updated_by   String?  @db.VarChar(36)
+  datetime_updated DateTime? @db.DateTime(0)
+
+  staff Staff? @relation(fields: [updated_by], references: [user_id], name: "SettingsUpdatedBy")
+
+  @@map("Settings")
+}
+
+model Notification {
+  notification_id Int      @id @default(autoincrement())
+  staff_id        String   @db.VarChar(36)
+  notif_title     String?  @db.VarChar(255)
+  notif_message   String?  @db.Text
+  datetime_posted DateTime? @db.DateTime(0)
+  expiration_date DateTime? @db.DateTime(0)
+
+  staff Staff @relation(fields: [staff_id], references: [user_id])
+
+  @@map("Notification")
+}
+
+model Audit_Log {
+  audit_id       Int      @id @default(autoincrement())
+  staff_id       String   @db.VarChar(36)
+  action         String?  @db.Text
+  entity         String?  @db.Text
+  details        Json?
+  datetime_created DateTime? @db.DateTime(0)
+
+  staff Staff @relation(fields: [staff_id], references: [user_id])
+
+  @@map("Audit_Log")
+}
+
+model Printer {
+  printer_id   Int      @id @default(autoincrement())
+  printer_name String?  @db.VarChar(255)
+  location     String?  @db.VarChar(255)
+  status       String?  @db.VarChar(255)
+  ink_level    Int?
+  last_updated DateTime? @db.DateTime(0)
+
+  Print_Request Print_Request[]
+
+  @@map("Printer")
+}
+
+model Print_Request {
+  request_id       Int      @id @default(autoincrement())
+  student_id       String   @db.VarChar(36)
+  printer_id       Int?
+  file_name        String?  @db.VarChar(255)
+  paper_size       String?  @db.VarChar(255)
+  num_pages        Int?
+  num_copies       Int?
+  print_type       String?  @db.VarChar(255)
+  datetime_requested DateTime? @db.DateTime(0)
+  datetime_scheduled DateTime? @db.DateTime(0)
+  remarks          String?  @db.Text
+
+  student Student @relation(fields: [student_id], references: [user_id])
+  printer Printer? @relation(fields: [printer_id], references: [printer_id])
+
+  Print_Queue     Print_Queue[]
+  Print_Transaction Print_Transaction[]
+
+  @@map("Print_Request")
+}
+
+model Print_Queue {
+  queue_id      Int      @id @default(autoincrement())
+  request_id    Int
+  queue_position Int?
+  priority      String?  @db.VarChar(255)
+  datetime_added DateTime? @db.DateTime(0)
+  queue_status  String?  @db.VarChar(255)
+
+  request Print_Request @relation(fields: [request_id], references: [request_id])
+
+  @@map("Print_Queue")
+}
+
+model Print_Transaction {
+  transaction_id Int      @id @default(autoincrement())
+  request_id     Int
+  issued_by      String?  @db.VarChar(36)
+  tokens_deducted Int?
+  datetime_approved DateTime? @db.DateTime(0)
+  datetime_printed DateTime? @db.DateTime(0)
+  datetime_collected DateTime? @db.DateTime(0)
+  status         String?  @db.VarChar(255)
+
+  request Print_Request @relation(fields: [request_id], references: [request_id])
+  staff Staff? @relation(fields: [issued_by], references: [user_id])
+
+  Feedback Feedback[]
+
+  @@map("Print_Transaction")
+}
+
+model Feedback {
+  feedback_id    Int      @id @default(autoincrement())
+  transaction_id Int
+  rating         Int?
+  comment        String?  @db.Text
+  datetime_submitted DateTime? @db.DateTime(0)
+
+  transaction Print_Transaction @relation(fields: [transaction_id], references: [transaction_id])
+
+  @@map("Feedback")
+}
+
+model Report {
+  id           String   @id @db.VarChar(36)
+  name         String?  @db.Text
+  type         String?  @db.Text
+  date_range   String?  @db.Text
+  generated_by String?  @db.Text
+  created_at   DateTime? @db.DateTime(0)
+  file_path    String?  @db.Text
+
+  @@map("Report")
+}

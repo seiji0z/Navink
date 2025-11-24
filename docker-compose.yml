@@ -1,0 +1,52 @@
+version: '3.8'
+services:
+  mysql:
+    image: mysql:8.0
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: navink_db
+      MYSQL_USER: navink
+      MYSQL_PASSWORD: navinkpassword
+    ports:
+      - '3306:3306'
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+
+  backend:
+    build:
+      context: ./server
+    environment:
+      - DATABASE_URL=mysql://navink:navinkpassword@mysql:3306/navink_db
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - PORT=4000
+      - FRONTEND_URL=http://host.docker.internal:5173
+      - JWT_ACCESS_SECRET=changeme_access_secret
+      - JWT_REFRESH_SECRET=changeme_refresh_secret
+      - NODE_ENV=development
+    depends_on:
+      - mysql
+      - redis
+    ports:
+      - '4000:4000'
+    volumes:
+      - ./server:/usr/src/app
+    command: npm run dev
+
+volumes:
+  db_data:
+  redis_data:

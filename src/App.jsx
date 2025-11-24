@@ -20,13 +20,9 @@ import Config from "./admin/pages/Configuration";
 
 function App() {
   const [showSplash, setShowSplash] = useState(true);
+  // Splash visibility is controlled by the `Splash` component via `onFinish`.
 
-  useEffect(() => {
-    const timer = setTimeout(() => setShowSplash(false), 3000);
-    return () => clearTimeout(timer);
-  }, []);
-
-  if (showSplash) return <Splash />;
+  if (showSplash) return <Splash onFinish={() => setShowSplash(false)} />;
 
   return (
     <BrowserRouter>

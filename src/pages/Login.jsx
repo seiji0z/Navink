@@ -149,8 +149,8 @@ function Login() {
     } catch (error) {
       alert(error.message);
     } finally {
-      // Loading state will persist until redirect
-      setLoading(true);
+      // Loading state will persist until redirect; reset flag if not redirected
+      setLoading(false);
     }
   };
 
