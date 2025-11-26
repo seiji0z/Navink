@@ -83,21 +83,23 @@ const StepAgreementConfirm = ({ onBack, onFinish, data, user: propUser, student,
 
     // 3. CALL THE NEW RPC (this is correct!)
     const { data: rpcResult, error: rpcError } = await supabase.rpc("submit_print_request_and_enqueue", {
-      p_student_id: user.id,
-      p_file_name: uniqueFilename,
-      p_file_url: fileUrl,
-      p_copies: copies,
-      p_color_mode: data.colorMode === "Colored" ? "Color" : "Grayscale",
-      p_paper_size: data.paperSize || null,
-      p_num_pages: totalPages,
-      p_page_range: data.printRange || (data.selectedPages?.join(",") || "All"),
-      p_print_later: data.printOption === "later",
-      p_scheduled_date: data.printOption === "later" 
-        ? `${data.printDate} 00:00:00`  // Correct format for timestamp without time zone
-        : null,
-      p_is_image_print: !!data.isImagePrint,
-    });
-
+  p_student_id: user.id,
+  p_file_name: uniqueFilename,
+  p_file_url: fileUrl,
+  
+  // CHANGED: p_copies -> p_num_copies
+  p_num_copies: copies, 
+  
+  p_color_mode: data.colorMode === "Colored" ? "Color" : "Grayscale",
+  p_paper_size: data.paperSize || null,
+  p_num_pages: totalPages,
+  p_page_range: data.printRange || (data.selectedPages?.join(",") || "All"),
+  p_print_later: data.printOption === "later",
+  p_scheduled_date: data.printOption === "later" 
+    ? `${data.printDate} 00:00:00` 
+    : null,
+  p_is_image_print: !!data.isImagePrint,
+});
     // If RPC fails → fallback
     if (rpcError) {
       console.warn("RPC failed, using fallback:", rpcError);

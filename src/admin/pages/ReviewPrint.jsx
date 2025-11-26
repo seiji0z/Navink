@@ -8,7 +8,7 @@ import FilesSubmittedCard from "../components/printRequest/FilesSubmittedCard";
 import DocumentPreviewCard from "../components/printRequest/DocumentPreviewCard"; 
 import { supabase } from "../../supabaseClient"; 
 
-// Add this helper function at the top of PrintRequest.js
+// Helper function
 function formatBytes(bytes, decimals = 2) {
   if (bytes === 0) return '0 Bytes';
   if (!bytes) return 'N/A';
@@ -24,7 +24,6 @@ function PrintRequest() {
   const navigate = useNavigate();
   const request = location.state;
 
-  // --- New State ---
   const [isOpen, setIsOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -37,7 +36,7 @@ function PrintRequest() {
     size: "Loading...", 
   });
 
- // --- Get Admin User & File Preview URL ---
+  // --- Get Admin User & File Preview URL ---
   useEffect(() => {
     const fetchAdmin = async () => {
       const { data: { user } } = await supabase.auth.getUser();
@@ -45,41 +44,39 @@ function PrintRequest() {
     };
 
     const fetchFileData = async () => {
-      // We need BOTH the studentId and the document name
       if (request?.studentId && request?.document) {
         
-        const folderPath = request.studentId; // Folder is the student's ID
-        const fileName = request.document;   // File is the document name
-        const fullPath = `${folderPath}/${fileName}`; // This is the correct full path
+        const folderPath = request.studentId; 
+        const fileName = request.document;   
+        const fullPath = `${folderPath}/${fileName}`; 
 
-        console.log("📁 Student Folder:", folderPath);
-        console.log("📄 File Name:", fileName);
-        console.log("🛠 Full Path:", fullPath);
+        console.log("📁 Folder:", folderPath, "📄 File:", fileName);
 
-        // --- Fix for File Metadata (Size) ---
+        // Get File Size
         const { data: listData, error: listError } = await supabase.storage
           .from("print-files")
-          .list(folderPath, { // List files *inside* the student's folder
-            search: fileName,    // Search *for* that specific file
+          .list(folderPath, {
+            search: fileName,
             limit: 1,
           });
 
         if (listError || !listData || listData.length === 0) {
-          console.error("Error listing file:", listError ? listError.message : "File not found in list");
+          console.error("File listing error:", listError ? listError.message : "Not found");
           setFileInfo((prev) => ({ ...prev, size: "N/A" }));
         } else {
-          // File found, get its size
-          const sizeInBytes = listData[0].metadata.size;
-          setFileInfo((prev) => ({ ...prev, size: formatBytes(sizeInBytes) }));
+          setFileInfo((prev) => ({ 
+            ...prev, 
+            size: formatBytes(listData[0].metadata.size) 
+          }));
         }
 
-        // --- Fix for File Preview URL ---
+        // Get Preview URL
         const { data: urlData, error: urlError } = await supabase.storage
           .from("print-files")
-          .createSignedUrl(fullPath, 3600); // Use the correct fullPath
+          .createSignedUrl(fullPath, 3600); 
 
         if (urlError) {
-          console.error("Error creating signed URL:", urlError);
+          console.error("Signed URL error:", urlError);
         } else {
           setPreviewUrl(urlData.signedUrl);
         }
@@ -91,15 +88,14 @@ function PrintRequest() {
 
     fetchAdmin();
     fetchFileData();
-  }, [request]); // Keep dependency array
+  }, [request]);
 
   if (!request) {
-    return <div>Request not found. Go back and try again.</div>;
+    return <div className="p-8 text-center text-gray-500">Request not found. Go back and try again.</div>;
   }
 
   const handleBack = () => navigate(-1);
 
-  // --- Replace hard-coded data with real request data ---
   const printSettings = {
     copies: request.num_copies,
     paperSize: request.paper_size,
@@ -111,107 +107,93 @@ function PrintRequest() {
   // --- Download Logic ---
   const handleDownload = async () => {
     setLoading(true);
-    setError(null);
-
     const filePath = `${request.studentId}/${request.document}`;
-    console.log("📄 Attempting to sign for download:", filePath);
-
+    
     const { data, error } = await supabase.storage
       .from("print-files")
-      .createSignedUrl(filePath, 60, {
-        download: true,
-      });
+      .createSignedUrl(filePath, 60, { download: true });
 
     if (error || !data?.signedUrl) {
-      alert("Failed to create signed URL: " + (error?.message || "Unknown error"));
-      setLoading(false);
-      return;
+      alert("Download failed: " + (error?.message || "Unknown error"));
+    } else {
+      window.location.assign(data.signedUrl);
     }
-
-    window.location.assign(data.signedUrl);
-
-    setTimeout(() => setLoading(false), 1000);
+    setLoading(false);
   };
 
-  // Create the files array for the child component
-  const files = [
-    {
-      name: request.document,
-      size: fileInfo.size,
-      onDownload: handleDownload, // Attach our new handler
-    },
-  ];
+  const files = [{
+    name: request.document,
+    size: fileInfo.size,
+    onDownload: handleDownload,
+  }];
 
-  // --- Approve Logic ---
+  // --- APPROVE LOGIC (Updated for new RPC) ---
   const handleApprove = async () => {
-    if (!adminUser) {
-      alert("Error: Admin user not found. Please refresh.");
-      return;
-    }
-    if (!confirm("Are you sure you want to approve this request?")) return;
+    if (!adminUser) return alert("Admin session missing. Please refresh.");
+    if (!confirm("Approve this request and send to queue?")) return;
 
     setLoading(true);
     setError(null);
 
-    // Call the database function
-    const { error } = await supabase.rpc('approve_print_request', {
-      p_request_id: request.id,
-      p_transaction_id: request.transaction_id,
-      p_admin_id: adminUser.id
-    });
+    try {
+      // ✅ UPDATED: Removed p_transaction_id, using only p_request_id and p_admin_id
+      const { error } = await supabase.rpc('approve_print_request', {
+        p_request_id: request.id, 
+        p_admin_id: adminUser.id
+      });
 
-    if (error) {
-      setError(error.message);
-      alert("Failed to approve: " + error.message);
-    } else {
-      alert("Request approved successfully!");
+      if (error) throw error;
+
+      alert("Request approved & queued!");
       navigate(-1);
+    } catch (err) {
+      console.error(err);
+      setError(err.message);
+      alert("Approval failed: " + err.message);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
-  // --- Decline Logic ---
+  // --- DECLINE LOGIC (Correctly uses print_transaction) ---
   const handleDecline = async () => {
-    if (!adminUser) {
-      alert("Error: Admin user not found. Please refresh.");
-      return;
-    }
-    if (remarks.trim() === "") {
-        if (!confirm("Are you sure you want to decline without providing a reason?")) return;
-    } else {
-        if (!confirm("Are you sure you want to decline this request?")) return;
-    }
+    if (!adminUser) return alert("Admin session missing. Please refresh.");
+    if (remarks.trim() === "" && !confirm("Decline without remarks?")) return;
+    if (remarks.trim() !== "" && !confirm("Decline this request?")) return;
 
     setLoading(true);
     setError(null);
 
-    // Update the transaction to "Declined"
-    const { error: transactionError } = await supabase
-      .from("print_transaction")
-      .update({
-        status: "Declined",
-        issued_by: adminUser.id,
-      })
-      .eq("transaction_id", request.transaction_id);
+    try {
+      // 1. Update Transaction Status
+      const { error: txError } = await supabase
+        .from("print_transaction")
+        .update({
+          status: "Declined",
+          issued_by: adminUser.id,
+          datetime_approved: new Date().toISOString() // Using this as 'decision time'
+        })
+        .eq("transaction_id", request.transaction_id); // Use transaction_id
 
-    if (transactionError) {
-      setError(transactionError.message);
-      alert("Failed to decline: " + transactionError.message);
+      if (txError) throw txError;
+
+      // 2. Add Remarks to Request (Optional)
+      if (remarks.trim() !== "") {
+        await supabase
+          .from("print_request")
+          .update({ remarks: remarks })
+          .eq("request_id", request.id);
+      }
+
+      alert("Request declined.");
+      navigate(-1);
+    } catch (err) {
+      console.error(err);
+      setError(err.message);
+      alert("Decline failed: " + err.message);
+    } finally {
       setLoading(false);
-      return;
     }
-
-    // Add remarks to the original print_request
-    if (remarks.trim() !== "") {
-      await supabase
-        .from("print_request")
-        .update({ remarks: remarks })
-        .eq("request_id", request.id);
-    }
-
-    alert("Request declined.");
-    navigate(-1); // Go back
-    setLoading(false);
   };
 
   return (
@@ -223,7 +205,6 @@ function PrintRequest() {
         setMobileOpen={setMobileOpen}
       />
 
-      {/* Mobile Hamburger */}
       <button
         onClick={() => setMobileOpen(!mobileOpen)}
         className="md:hidden fixed top-4 left-4 z-50 bg-white p-2 rounded-lg shadow-lg"
@@ -246,9 +227,9 @@ function PrintRequest() {
             </button>
           </div>
 
-          {/* Error Message */}
+          {/* Error Banner */}
           {error && (
-             <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg relative mb-4" role="alert">
+             <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg relative mb-4">
                 <strong className="font-bold">Error: </strong>
                 <span className="block sm:inline">{error}</span>
              </div>
@@ -262,12 +243,12 @@ function PrintRequest() {
                 onDecline={handleDecline}
                 remarks={remarks}
                 setRemarks={setRemarks}
-                disabled={loading} // Pass loading state
+                disabled={loading}
               />
               <StudentInfoCard
                 studentName={request.studentName}
                 studentId={request.studentId}
-                studentEmail={request.studentEmail} // Pass email
+                studentEmail={request.studentEmail}
               />
               <PrintSettingsCard settings={printSettings} />
             </div>
