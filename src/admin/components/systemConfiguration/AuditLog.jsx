@@ -1,107 +1,75 @@
+// components/systemConfiguration/AuditLog.jsx
 import React, { useEffect, useState } from "react";
 import { supabase } from "../../../supabaseClient";
 
-function AuditLog() {
-  const [auditLogs, setAuditLogs] = useState([]);
+export default function AuditLog() {
+  const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchAuditLogs = async () => {
+    const fetchLogs = async () => {
       const { data, error } = await supabase
         .from("audit_log")
         .select(`
-          audit_id,
-          action,
-          entity,
-          details,
           datetime_created,
-          staff:staff_id (
-            full_name,
-            email
-          )
+          staff_id,
+          action,
+          details,
+          staff:staff_id (email, full_name)
         `)
-        .order("datetime_created", { ascending: false });
+        .order("datetime_created", { ascending: false })
+        .limit(50);
 
       if (error) {
         console.error("Error fetching audit logs:", error);
       } else {
-        setAuditLogs(data);
+        setLogs(data || []);
       }
-
       setLoading(false);
     };
-
-    fetchAuditLogs();
+    fetchLogs();
   }, []);
 
-  if (loading) return <p>Loading audit logs...</p>;
+  const formatDetail = (log) => {
+    const d = log.details;
+    if (log.action === "Update Printer Status") {
+      return `${d.printer_name} (${d.location}) → ${d.old_value} to ${d.new_value}`;
+    }
+    if (log.action === "Update Setting") {
+      const names = {
+        default_paper_size: "Default Paper Size",
+        default_copies: "Default Copies",
+        default_duplex: "Default Duplex",
+        default_color_mode: "Default Color Mode",
+      };
+      const name = names[d.setting_key] || d.setting_key;
+      return `${name}: ${d.old_value} → ${d.new_value}`;
+    }
+    return JSON.stringify(d);
+  };
+
+  if (loading) return <p>Loading audit log...</p>;
 
   return (
     <div className="bg-white rounded-3xl p-6 shadow-md">
-      <h2 className="text-lg font-semibold text-gray-700 mb-4">
-        Audit Log for Settings Changes
-      </h2>
-
-      <div className="overflow-x-auto border border-gray-200 rounded-2xl">
-        <table className="min-w-full table-auto text-sm">
-          <thead className="text-xs text-gray-500 uppercase bg-gray-50">
-            <tr>
-              <th className="px-4 py-3">Date/Time</th>
-              <th className="px-4 py-3">Staff</th>
-              <th className="px-4 py-3">Action</th>
-              <th className="px-4 py-3">Setting</th>
-              <th className="px-4 py-3">Old Value</th>
-              <th className="px-4 py-3">New Value</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-200">
-            {auditLogs.length === 0 ? (
-              <tr>
-                <td colSpan="6" className="px-4 py-3 text-center text-gray-500">
-                  No audit logs found.
-                </td>
-              </tr>
-            ) : (
-              auditLogs.map((log) => {
-                let details = log.details;
-                if (typeof details === "string") {
-                  try {
-                    details = JSON.parse(details);
-                  } catch {
-                    details = {};
-                  }
-                }
-
-                return (
-                  <tr key={log.audit_id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3 text-gray-700">
-                      {new Date(log.datetime_created).toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3">
-                      {log.staff?.full_name || "Unknown Staff"}
-                      <div className="text-xs text-gray-500">
-                        {log.staff?.email}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-gray-700">{log.action}</td>
-                    <td className="px-4 py-3 text-gray-500">
-                      {details.setting_key || "-"}
-                    </td>
-                    <td className="px-4 py-3 text-gray-500">
-                      {details.old_value ?? "-"}
-                    </td>
-                    <td className="px-4 py-3 font-medium text-gray-900">
-                      {details.new_value ?? "-"}
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+      <h2 className="text-lg font-semibold text-gray-700 mb-4">Recent Audit Log</h2>
+      {logs.length === 0 ? (
+        <p className="text-sm text-gray-500 italic">No activity recorded yet.</p>
+      ) : (
+        <div className="space-y-3 max-h-96 overflow-y-auto text-sm">
+          {logs.map((log, i) => (
+            <div key={i} className="border-b border-gray-200 pb-3 last:border-0">
+              <div className="flex justify-between text-xs text-gray-500">
+                <span className="font-medium text-gray-700">
+                  {log.staff?.email || log.staff_id}
+                </span>
+                <span>{new Date(log.datetime_created).toLocaleString()}</span>
+              </div>
+              <p className="mt-1 text-gray-800">{formatDetail(log)}</p>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
-
-export default AuditLog;
