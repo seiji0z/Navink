@@ -18,21 +18,30 @@ function GenerateReportCard({ onGenerate }) {
   const years = Array.from({ length: 6 }, (_, i) => 2020 + i);
 
   function handleGenerate() {
-    let dateRange = "";
+  let dateRange = "";
 
-    if (reportType === "Daily Summary") {
-      dateRange = selectedDate;
-    } else if (reportType === "Weekly Usage") {
-      dateRange = `${months[selectedMonth - 1]} - Week ${selectedWeek}`;
-    } else if (reportType === "Monthly Overview") {
-      dateRange = months[selectedMonth - 1];
-    } else if (reportType === "Semester Report") {
-      dateRange = `${startDate} to ${endDate}`;
-    }
-
-    onGenerate({ type: reportType, dateRange, specificUser, year: selectedYear });
+  if (reportType === "Daily Summary") {
+    dateRange = selectedDate;
+  } else if (reportType === "Weekly Usage") {
+    dateRange = `${months[selectedMonth - 1]} Week ${selectedWeek}`;
+  } else if (reportType === "Monthly Overview") {
+    dateRange = months[selectedMonth - 1];
+  } else if (reportType === "Semester Report") {
+    dateRange = `${startDate} to ${endDate}`;
   }
 
+  onGenerate({
+    type: reportType,
+    dateRange,
+    year: selectedYear,
+    specificUser,
+    selectedDate,
+    selectedMonth: parseInt(selectedMonth),
+    selectedWeek: parseInt(selectedWeek),
+    startDate,
+    endDate,
+  });
+}
   return (
     <div className="bg-white rounded-3xl p-6 shadow-md mb-6">
       <h2 className="text-lg font-semibold text-gray-700 mb-4">Generate New Report</h2>

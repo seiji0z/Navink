@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import AdminSidebar from "../components/AdminSidebar";
 import GenerateReportCard from "../components/usage/GenerateReportCard";
 import GeneratedReportsTable from "../components/usage/GeneratedReportsTable";
+import ReportPreview from "../components/usage/ReportPreview";
 import { supabase } from "../../supabaseClient";
 import jsPDF from "jspdf";
 
@@ -10,7 +11,8 @@ function Usage() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
-
+  const [previewData, setPreviewData] = useState(null);
+  
   useEffect(() => {
     fetchReports();
   }, []);
@@ -28,6 +30,7 @@ function Usage() {
     } else {
       setReports(
         data.map((r) => ({
+          id: r.id,
           name: r.name,
           type: r.type,
           dateRange: r.date_range,
@@ -39,228 +42,211 @@ function Usage() {
     setLoading(false);
   }
 
-  async function handleGenerate({ type, dateRange, year, specificUser }) {
-    if (!type || !dateRange) {
-      alert("Please select a report type and date range before generating.");
-      return;
-    }
+// Usage.jsx
+async function handleGenerate({
+  type,
+  dateRange,
+  year,
+  specificUser,
+  selectedDate,
+  selectedMonth,
+  selectedWeek,
+  startDate,
+  endDate,
+}) {
+  if (!type) {
+    alert("Please select a report type.");
+    return;
+  }
 
-    const currentDate = new Date().toISOString().split("T")[0];
-    const generatedBy = specificUser ? `Admin for ${specificUser}` : "Admin User";
-    const name = `${type} - ${dateRange}${year ? " " + year : ""}`.trim();
+  const currentDate = new Date().toISOString().split("T")[0];
+  const generatedBy = specificUser ? `Admin for ${specificUser}` : "Admin";
+  const name = `${type} - ${dateRange}${year ? " " + year : ""}`.trim();
 
-    try {
-      // ✅ Use EXPLICIT relationship alias to resolve PGRST201
-     const { data: requests, error } = await supabase
+  try {
+    // === MASTER QUERY — Gets everything we need ===
+let query = supabase
   .from("print_request")
   .select(`
-    request_id,
-    student_id,
-    file_name,
-    paper_size,
-    num_pages,
-    num_copies,
-    print_type,
-    datetime_requested,
-    print_transaction:print_transaction!print_transaction_request_id_fkey (
+    *,
+    student:student!printrequest_student_id_fkey(full_name),
+    printer:printer!printrequest_printer_id_fkey(printer_name),
+    print_transaction:print_transaction!print_transaction_request_id_fkey(
       tokens_deducted,
       issued_by,
-      status
+      datetime_approved,
+      status,
+      staff:staff!printtransaction_issued_by_fkey(full_name),
+      feedback:feedback!feedback_transaction_id_fkey(rating)
     )
   `);
 
+    // === Date filtering (your existing logic — perfect) ===
+    if (type === "Daily Summary" && selectedDate) {
+      const start = `${selectedDate}T00:00:00`;
+      const end = `${selectedDate}T23:59:59`;
+      query = query.gte("datetime_requested", start).lt("datetime_requested", end);
+    } else if ((type === "Weekly Usage" || type === "Monthly Overview") && selectedMonth && year) {
+      const monthStr = String(selectedMonth).padStart(2, "0");
+      const startOfMonth = `${year}-${monthStr}-01T00:00:00`;
+      const lastDay = new Date(year, selectedMonth, 0).getDate();
+      const endOfMonth = `${year}-${monthStr}-${lastDay}T23:59:59`;
 
-      if (error) throw new Error(`Database fetch failed: ${error.message}`);
-      if (!requests || requests.length === 0) {
-        alert("No print requests found for the selected criteria.");
-        return;
+      if (type === "Monthly Overview") {
+        query = query.gte("datetime_requested", startOfMonth).lt(endOfMonth + "9");
+      } else if (type === "Weekly Usage" && selectedWeek) {
+        const firstDay = new Date(year, selectedMonth - 1, 1);
+        const dayOfWeek = firstDay.getDay();
+        const diffToMonday = dayOfWeek === 0 ? 1 : 1 - dayOfWeek;
+        const weekStart = new Date(firstDay);
+        weekStart.setDate(firstDay.getDate() + diffToMonday + (selectedWeek - 1) * 7);
+        const weekEnd = new Date(weekStart);
+        weekEnd.setDate(weekStart.getDate() + 6);
+
+        const startStr = weekStart.toISOString().split("T")[0] + "T00:00:00";
+        const endStr = weekEnd.toISOString().split("T")[0] + "T23:59:59";
+        query = query.gte("datetime_requested", startStr).lt("datetime_requested", endStr);
       }
-
-      // ✅ Compute metrics
-      const totalRequests = requests.length;
-      const totalPages = requests.reduce(
-        (sum, r) => sum + (r.num_pages || 0) * (r.num_copies || 1),
-        0
-      );
-      const totalTokens = requests.reduce(
-        (sum, r) => sum + (r.print_transaction?.tokens_deducted || 0),
-        0
-      );
-      const avgTokensPerPage =
-        totalPages > 0 ? (totalTokens / totalPages).toFixed(2) : "0.00";
-
-      const colorPrints = requests.filter((r) => r.print_type === "Color").length;
-      const grayscalePrints = requests.filter((r) => r.print_type === "Grayscale").length;
-
-      const paperSizeStats = {};
-      const statusCounts = {};
-      const tokensPerUser = {};
-      const issuedByCounts = {};
-      const pagesOverTime = {};
-
-      requests.forEach((r) => {
-        const size = r.paper_size || "Unknown";
-        paperSizeStats[size] = (paperSizeStats[size] || 0) + 1;
-
-        const status = r.print_transaction?.status || "N/A";
-        statusCounts[status] = (statusCounts[status] || 0) + 1;
-
-        const user = r.student_id;
-        const tokens = r.print_transaction?.tokens_deducted || 0;
-        tokensPerUser[user] = (tokensPerUser[user] || 0) + tokens;
-
-        const staff = r.print_transaction?.issued_by || "Unassigned";
-        issuedByCounts[staff] = (issuedByCounts[staff] || 0) + 1;
-
-        const date = new Date(r.datetime_requested).toISOString().split("T")[0];
-        const pages = (r.num_pages || 0) * (r.num_copies || 1);
-        pagesOverTime[date] = (pagesOverTime[date] || 0) + pages;
-      });
-
-      // ✅ Generate clean, well-formatted PDF
-      const doc = new jsPDF({ unit: "mm", format: "a4" });
-      let y = 15;
-
-      const addLine = (text, indent = 0, spacing = 6) => {
-        doc.text(`${" ".repeat(indent)}${text}`, 10 + indent, y);
-        y += spacing;
-        if (y > 270) {
-          doc.addPage();
-          y = 20;
-        }
-      };
-
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(16);
-      addLine("Usage Report Summary");
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(12);
-      y += 4;
-
-      addLine(`Report Type: ${type}`);
-      addLine(`Date Range: ${dateRange}`);
-      if (year) addLine(`Year: ${year}`);
-      addLine(`Generated By: ${generatedBy}`);
-      addLine(`Generated On: ${currentDate}`);
-      y += 6;
-
-      doc.setFont("helvetica", "bold");
-      addLine("Summary Metrics:");
-      doc.setFont("helvetica", "normal");
-      addLine(`Total Requests: ${totalRequests}`, 4);
-      addLine(`Total Pages Printed: ${totalPages}`, 4);
-      addLine(`Total Tokens Spent: ${totalTokens}`, 4);
-      addLine(`Average Tokens per Page: ${avgTokensPerPage}`, 4);
-      y += 6;
-
-      doc.setFont("helvetica", "bold");
-      addLine("Requests by Status:");
-      doc.setFont("helvetica", "normal");
-      Object.entries(statusCounts).forEach(([s, c]) => addLine(`- ${s}: ${c}`, 4));
-      y += 6;
-
-      doc.setFont("helvetica", "bold");
-      addLine("Issued By Breakdown:");
-      doc.setFont("helvetica", "normal");
-      Object.entries(issuedByCounts).forEach(([s, c]) => addLine(`- ${s}: ${c}`, 4));
-      y += 6;
-
-      doc.setFont("helvetica", "bold");
-      addLine("Color vs Grayscale:");
-      doc.setFont("helvetica", "normal");
-      addLine(`- Color: ${colorPrints}`, 4);
-      addLine(`- Grayscale: ${grayscalePrints}`, 4);
-      y += 6;
-
-      doc.setFont("helvetica", "bold");
-      addLine("Paper Sizes Used:");
-      doc.setFont("helvetica", "normal");
-      Object.entries(paperSizeStats).forEach(([s, c]) => addLine(`- ${s}: ${c}`, 4));
-      y += 6;
-
-      doc.setFont("helvetica", "bold");
-      addLine("Tokens per User:");
-      doc.setFont("helvetica", "normal");
-      Object.entries(tokensPerUser).forEach(([s, c]) => addLine(`- ${s}: ${c}`, 4));
-      y += 6;
-
-      doc.setFont("helvetica", "bold");
-      addLine("Pages Over Time:");
-      doc.setFont("helvetica", "normal");
-      Object.entries(pagesOverTime).forEach(([date, pages]) =>
-        addLine(`- ${date}: ${pages} pages`, 4)
-      );
-      y += 10;
-
-      doc.setFont("helvetica", "bold");
-      addLine("Detailed Requests (first 25):");
-      doc.setFont("helvetica", "normal");
-      requests.slice(0, 25).forEach((r, idx) => {
-        addLine(
-          `${idx + 1}. ${r.file_name} | ${r.paper_size} | ${r.print_type} | ${r.num_pages}p x${r.num_copies}`,
-          4
-        );
-      });
-
-      // ✅ Upload PDF
-      const pdfBlob = doc.output("blob");
-      const filePath = `${Date.now()}_${name.replace(/\s+/g, "_")}.pdf`;
-      const { error: uploadError } = await supabase.storage
-        .from("reports")
-        .upload(filePath, pdfBlob, { contentType: "application/pdf" });
-
-      if (uploadError) throw new Error(`File upload failed: ${uploadError.message}`);
-
-      // ✅ Save metadata
-      const { error: insertError } = await supabase.from("report").insert([
-        {
-          name,
-          type,
-          date_range: `${dateRange}${year ? " " + year : ""}`,
-          generated_by: generatedBy,
-          created_at: currentDate,
-          file_path: filePath,
-        },
-      ]);
-
-      if (insertError) throw new Error(`Database insert failed: ${insertError.message}`);
-
-      alert("✅ Report generated successfully!");
-      fetchReports();
-    } catch (err) {
-      console.error("Error generating report:", err);
-      alert(`❌ Report generation failed:\n${err.message}`);
+    } else if (type === "Semester Report" && startDate && endDate) {
+      const start = `${startDate}T00:00:00`;
+      const end = `${endDate}T23:59:59`;
+      query = query.gte("datetime_requested", start).lt("datetime_requested", end);
     }
-  }
 
-  async function handleDelete(report) {
-    if (!window.confirm(`Delete "${report.name}"?`)) return;
-
-    const { error: dbError } = await supabase
-      .from("report")
-      .delete()
-      .eq("name", report.name);
-
-    if (dbError) {
-      console.error("Error deleting report:", dbError.message);
-      alert("Failed to delete report record.");
+    const { data: requests, error } = await query;
+    if (error) throw error;
+    if (!requests || requests.length === 0) {
+      alert("No print requests found.");
       return;
     }
 
-    if (report.file_path) {
-      const { error: storageError } = await supabase.storage
-        .from("reports")
-        .remove([report.file_path]);
-      if (storageError) {
-        console.error("Error deleting file:", storageError.message);
-        alert("Deleted record but failed to remove file from storage.");
-      }
-    }
+    // === Fetch current queue ===
+    const { data: queue } = await supabase.from("print_queue").select("queue_status");
 
-    fetchReports();
+    // === Compute ALL analytics ===
+    const totalRequests = requests.length;
+    const totalPages = requests.reduce((s, r) => s + (r.num_pages || 0) * (r.num_copies || 1), 0);
+    const totalTokens = requests.reduce((s, r) => s + (r.print_transaction?.tokens_deducted || 0), 0);
+    const avgTokensPerPage = totalPages > 0 ? (totalTokens / totalPages).toFixed(2) : "0.00";
+
+    const colorPrints = requests.filter(r => r.print_type === "Color").length;
+    const grayscalePrints = requests.filter(r => r.print_type === "Grayscale").length;
+
+    const pagesOverTime = {};
+    const tokensPerUser = {};
+    const statusCounts = {};
+    const printerUsage = {};
+    const peakHours = {};
+    const approvalTimes = [];
+    const staffPerformance = {};
+    const ratings = [];
+
+    requests.forEach(r => {
+      const date = new Date(r.datetime_requested).toISOString().split("T")[0];
+      const hour = new Date(r.datetime_requested).getHours();
+      const pages = (r.num_pages || 0) * (r.num_copies || 1);
+      const userName = r.student?.full_name || "Unknown";
+      const printerName = r.printer?.printer_name || "Unknown";
+      const status = r.status || "Pending";
+      const staffName = r.print_transaction?.staff?.full_name || "Unassigned";
+
+      // Metrics
+      pagesOverTime[date] = (pagesOverTime[date] || 0) + pages;
+      tokensPerUser[userName] = (tokensPerUser[userName] || 0) + (r.print_transaction?.tokens_deducted || 0);
+      statusCounts[status] = (statusCounts[status] || 0) + 1;
+      printerUsage[printerName] = (printerUsage[printerName] || 0) + 1;
+      peakHours[hour] = (peakHours[hour] || 0) + 1;
+      staffPerformance[staffName] = (staffPerformance[staffName] || 0) + 1;
+
+      if (r.print_transaction?.datetime_approved) {
+        const diff = new Date(r.print_transaction.datetime_approved) - new Date(r.datetime_requested);
+        approvalTimes.push(diff / 60000);
+      }
+
+      if (r.feedback?.length > 0) {
+        r.feedback.forEach(f => ratings.push(f.rating));
+      }
+    });
+
+    const avgApprovalTime = approvalTimes.length > 0 
+      ? (approvalTimes.reduce((a,b) => a+b, 0) / approvalTimes.length).toFixed(1)
+      : "N/A";
+
+    const avgRating = ratings.length > 0 
+      ? (ratings.reduce((a,b) => a+b, 0) / ratings.length).toFixed(1)
+      : "No feedback";
+
+    const queueCounts = {};
+    queue?.forEach(q => {
+      const status = q.queue_status || "Unknown";
+      queueCounts[status] = (queueCounts[status] || 0) + 1;
+    });
+
+    // === SHOW ULTIMATE PREVIEW ===
+    setPreviewData({
+      title: name,
+      period: `${dateRange}${year ? " " + year : ""}`,
+      type,
+      generatedBy,
+      generatedOn: currentDate,
+      totalRequests,
+      totalPages,
+      totalTokens,
+      avgTokensPerPage,
+      colorPrints,
+      grayscalePrints,
+      pagesOverTime,
+      tokensPerUser: Object.fromEntries(
+        Object.entries(tokensPerUser).sort(([,a], [,b]) => b - a).slice(0, 10)
+      ),
+      statusCounts,
+      printerUsage,
+      peakHours: Object.fromEntries(Object.entries(peakHours).sort((a,b) => b[1] - a[1])),
+      avgApprovalTime,
+      avgRating,
+      staffPerformance: Object.fromEntries(
+        Object.entries(staffPerformance).sort(([,a], [,b]) => b - a)
+      ),
+      queueCounts,
+      totalQueue: queue?.length || 0,
+    });
+
+  } catch (err) {
+    console.error("Error:", err);
+    alert("Failed to generate report preview.");
+    setPreviewData(null);
+  }
+}
+async function handleDelete(report) {
+  if (!window.confirm(`Delete "${report.name}"?`)) return;
+
+  // Use primary key instead of name!
+  const { error: dbError } = await supabase
+    .from("report")
+    .delete()
+    .eq("id", report.id);  
+
+  if (dbError) {
+    console.error("Error deleting report:", dbError.message);
+    alert("Failed to delete report record.");
+    return;
   }
 
-  return (
+  if (report.file_path) {
+    const { error: storageError } = await supabase.storage
+      .from("reports")
+      .remove([report.file_path]);
+
+    if (storageError) {
+      console.error("Error deleting file:", storageError);
+      alert("Record deleted, but file still exists in storage.");
+    }
+  }
+
+  fetchReports();
+}
+
+return (
     <div className="fade-in flex h-screen bg-sky-100 overflow-hidden">
       <AdminSidebar 
         isOpen={isOpen} 
@@ -293,6 +279,14 @@ function Usage() {
           )}
         </div>
       </main>
+
+      {/* THIS IS THE ONLY THING YOU WERE MISSING */}
+      {previewData && (
+        <ReportPreview
+          data={previewData}
+          onClose={() => setPreviewData(null)}
+        />
+      )}
     </div>
   );
 }
