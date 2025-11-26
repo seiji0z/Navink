@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
-import { supabase } from "../../supabaseClient"; // ✅ adjust path if needed
+import { supabase } from "../../supabaseClient";
 
 pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
@@ -17,79 +17,94 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
   const [rangeError, setRangeError] = useState("");
   const [selectedPages, setSelectedPages] = useState([]);
   const [tokenCost, setTokenCost] = useState(0);
+  const [calculating, setCalculating] = useState(false);
 
+  // Initialize from previous step
   useEffect(() => {
     if (data) {
       setTotalPages(data.totalPages || 1);
       setPreviewUrl(data.previewUrl);
-      if (data.totalPages) {
-        setSelectedPages(Array.from({ length: data.totalPages }, (_, i) => i + 1));
-      }
+      const allPages = Array.from({ length: data.totalPages || 1 }, (_, i) => i + 1);
+      setSelectedPages(allPages);
     }
   }, [data]);
 
-  // Parse and validate custom page ranges
+  // Page range parser & validator
   const parseRange = (rangeStr) => {
     const pages = new Set();
-    const parts = rangeStr.split(",").map((r) => r.trim());
-    for (let r of parts) {
-      if (r.includes("-")) {
-        const [start, end] = r.split("-").map(Number);
-        for (let i = start; i <= end; i++) pages.add(i);
+    const parts = rangeStr.split(",").map(r => r.trim());
+    for (let part of parts) {
+      if (part.includes("-")) {
+        const [start, end] = part.split("-").map(Number);
+        if (!isNaN(start) && !isNaN(end)) {
+          for (let i = Math.max(1, start); i <= Math.min(end, totalPages); i++) {
+            pages.add(i);
+          }
+        }
       } else {
-        const page = Number(r);
-        if (!isNaN(page)) pages.add(page);
+        const page = Number(part);
+        if (!isNaN(page) && page >= 1 && page <= totalPages) {
+          pages.add(page);
+        }
       }
     }
     return [...pages].sort((a, b) => a - b);
   };
 
   const validateRange = (rangeStr) => {
+    if (!rangeStr.trim()) return false;
     const pages = parseRange(rangeStr);
-    if (!pages.length) return false;
-    return pages.every((p) => p >= 1 && p <= totalPages);
+    return pages.length > 0;
   };
 
+  // Update selected pages when range changes
   useEffect(() => {
-    if (printRangeOption === "Select Pages" && customRange) {
-      if (validateRange(customRange)) {
-        setRangeError("");
-        setSelectedPages(parseRange(customRange));
-      } else {
-        setRangeError(`Invalid range. Must be within 1–${totalPages}.`);
-      }
-    } else if (printRangeOption === "All Pages") {
+    if (printRangeOption === "All Pages") {
       setSelectedPages(Array.from({ length: totalPages }, (_, i) => i + 1));
       setRangeError("");
+    } else if (printRangeOption === "Select Pages" && customRange) {
+      if (validateRange(customRange)) {
+        setSelectedPages(parseRange(customRange));
+        setRangeError("");
+      } else {
+        setRangeError(`Invalid range. Use format: 1-5, 8, 10 (max ${totalPages})`);
+      }
     }
   }, [customRange, printRangeOption, totalPages]);
 
-  /* =========================================================
-     🧮 Token Cost Calculation (matches StepReviewConfirm)
-  ========================================================= */
-  const calculateTokens = () => {
-    if (!selectedPages.length || !copies) return 0;
-
-    const totalPagesSelected = selectedPages.length;
-    const isImagePrint = data?.isImagePrint || false; // if flagged
-    let tokensPerPage = 0;
-
-    if (isImagePrint) {
-      tokensPerPage = colorMode === "Colored" ? 15 : 10;
-    } else {
-      tokensPerPage = colorMode === "Colored" ? 10 : 1;
-    }
-
-    return tokensPerPage * totalPagesSelected * copies;
-  };
-
+  // === CALL BACKEND FOR TOKEN COST ===
   useEffect(() => {
-    setTokenCost(calculateTokens());
-  }, [copies, colorMode, paperSize, selectedPages]);
+    const calculateTokenCost = async () => {
+      if (!data || selectedPages.length === 0 || copies < 1) {
+        setTokenCost(0);
+        return;
+      }
+
+      setCalculating(true);
+
+      const { data: cost, error } = await supabase.rpc("calculate_print_tokens", {
+        p_is_image: !!data.isImagePrint,
+        p_color_mode: colorMode,
+        p_num_pages: selectedPages.length,
+        p_num_copies: copies,
+      });
+
+      if (error) {
+        console.warn("Token calculation failed:", error);
+        setTokenCost(0);
+      } else {
+        setTokenCost(cost || 0);
+      }
+
+      setCalculating(false);
+    };
+
+    calculateTokenCost();
+  }, [copies, colorMode, selectedPages.length, data?.isImagePrint]);
 
   const handleNext = () => {
     if (printRangeOption === "Select Pages" && !validateRange(customRange)) {
-      setRangeError(`Invalid range. Must be within 1–${totalPages}.`);
+      setRangeError("Please enter a valid page range.");
       return;
     }
 
@@ -98,14 +113,11 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
       copies,
       paperSize,
       colorMode,
-      printRange:
-        printRangeOption === "All Pages"
-          ? `All Pages (${totalPages} pages)`
-          : customRange,
+      printRange: printRangeOption === "All Pages" ? "All Pages" : customRange,
       printOption,
-      printDate,
+      printDate: printOption === "later" ? printDate : null,
       selectedPages,
-      tokenCost,
+      tokenCost, // now from backend
     });
   };
 
@@ -116,27 +128,28 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
       </h2>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Left: Settings Form */}
-        <div className="space-y-4">
+        {/* Left: Settings */}
+        <div className="space-y-5">
+
           {/* Copies */}
           <div>
-            <label className="block font-medium text-gray-700">Copies:</label>
+            <label className="block font-medium text-gray-700">Copies</label>
             <input
               type="number"
               min="1"
               value={copies}
-              onChange={(e) => setCopies(parseInt(e.target.value) || 1)}
-              className="w-full mt-1 p-2 border rounded-lg"
+              onChange={(e) => setCopies(Math.max(1, parseInt(e.target.value) || 1))}
+              className="w-full mt-1 p-3 border rounded-lg focus:ring-2 focus:ring-sky-500"
             />
           </div>
 
           {/* Paper Size */}
           <div>
-            <label className="block font-medium text-gray-700">Paper Size:</label>
+            <label className="block font-medium text-gray-700">Paper Size</label>
             <select
               value={paperSize}
               onChange={(e) => setPaperSize(e.target.value)}
-              className="w-full mt-1 p-2 border rounded-lg"
+              className="w-full mt-1 p-3 border rounded-lg"
             >
               <option>Short 8.5 x 11</option>
               <option>Long 8.5 x 13</option>
@@ -146,11 +159,11 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
 
           {/* Color Mode */}
           <div>
-            <label className="block font-medium text-gray-700">Color:</label>
+            <label className="block font-medium text-gray-700">Color Mode</label>
             <select
               value={colorMode}
               onChange={(e) => setColorMode(e.target.value)}
-              className="w-full mt-1 p-2 border rounded-lg"
+              className="w-full mt-1 p-3 border rounded-lg"
             >
               <option>Black & White</option>
               <option>Colored</option>
@@ -160,21 +173,18 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
           {/* Page Range */}
           <div>
             <label className="block font-medium text-gray-700">
-              Print Range: (Total {totalPages})
+              Print Range ({totalPages} pages total)
             </label>
-            <div className="flex items-center space-x-4 mt-1">
-              <label className="flex items-center space-x-2">
+            <div className="flex gap-6 mt-2">
+              <label className="flex items-center gap-2">
                 <input
                   type="radio"
                   checked={printRangeOption === "All Pages"}
-                  onChange={() => {
-                    setPrintRangeOption("All Pages");
-                    setRangeError("");
-                  }}
+                  onChange={() => setPrintRangeOption("All Pages")}
                 />
                 <span>All Pages</span>
               </label>
-              <label className="flex items-center space-x-2">
+              <label className="flex items-center gap-2">
                 <input
                   type="radio"
                   checked={printRangeOption === "Select Pages"}
@@ -185,82 +195,76 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
             </div>
 
             {printRangeOption === "Select Pages" && (
-              <>
+              <div className="mt-3">
                 <input
                   type="text"
-                  placeholder="e.g. 1-3, 5, 7"
+                  placeholder="e.g. 1-5, 8, 10-12"
                   value={customRange}
                   onChange={(e) => setCustomRange(e.target.value)}
-                  className="w-full mt-3 p-2 border rounded-lg"
+                  className="w-full p-3 border rounded-lg"
                 />
-                {rangeError && (
-                  <p className="text-red-500 text-sm mt-1">{rangeError}</p>
-                )}
-              </>
+                {rangeError && <p className="text-red-500 text-sm mt-1">{rangeError}</p>}
+              </div>
             )}
           </div>
 
           {/* Print Date */}
           <div>
-            <label className="block font-medium text-gray-700">Print Date:</label>
-            <div className="flex items-center space-x-4 mt-1">
-              <label className="flex items-center space-x-2">
+            <label className="block font-medium text-gray-700">When to Print</label>
+            <div className="flex gap-6 mt-2">
+              <label className="flex items-center gap-2">
                 <input
                   type="radio"
-                  value="now"
                   checked={printOption === "now"}
                   onChange={() => setPrintOption("now")}
                 />
                 <span>Print Now</span>
               </label>
-              <label className="flex items-center space-x-2">
+              <label className="flex items-center gap-2">
                 <input
                   type="radio"
-                  value="later"
                   checked={printOption === "later"}
                   onChange={() => setPrintOption("later")}
                 />
-                <span>Print Later</span>
+                <span>Schedule Later</span>
               </label>
             </div>
             {printOption === "later" && (
               <input
                 type="date"
                 value={printDate}
+                min={new Date().toISOString().split("T")[0]}
                 onChange={(e) => setPrintDate(e.target.value)}
-                className="w-full mt-3 p-2 border rounded-lg"
+                className="w-full mt-3 p-3 border rounded-lg"
               />
             )}
           </div>
 
           {/* Token Cost */}
-          <div className="pt-2 border-t mt-4">
-            <label className="block font-medium text-gray-700">
-              Estimated Token Cost:
-            </label>
-            <div className="mt-1 text-lg font-semibold text-sky-700">
-              {tokenCost ? `${tokenCost} tokens` : "—"}
+          <div className="pt-4 border-t">
+            <div className="flex justify-between items-center">
+              <span className="font-medium text-gray-700">Estimated Token Cost:</span>
+              <div className="text-2xl font-bold text-sky-600">
+                {calculating ? "..." : tokenCost > 0 ? `${tokenCost} tokens` : "—"}
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Right: PDF Preview */}
+        {/* Right: Preview */}
         <div>
-          <div className="border rounded-xl bg-gray-50 p-4 h-96 overflow-y-auto">
+          <div className="border rounded-xl bg-gray-50 p-4 h-96 overflow-y-auto scrollbar-thin">
             {previewUrl ? (
-              <Document file={previewUrl} loading="Loading PDF...">
+              <Document file={previewUrl} loading="Loading preview...">
                 {selectedPages.map((pageNum) => (
-                  <div
-                    key={pageNum}
-                    className="mb-6 border-b border-gray-300 pb-3 last:border-none"
-                  >
-                    <p className="text-sm text-gray-500 mb-2">Page {pageNum}</p>
+                  <div key={pageNum} className="mb-6 pb-4 border-b last:border-0">
+                    <p className="text-xs text-gray-500 mb-2">Page {pageNum}</p>
                     <Page
                       pageNumber={pageNum}
                       renderTextLayer={false}
                       renderAnnotationLayer={false}
-                      className={`${colorMode === "Black & White" ? "grayscale" : ""}`}
                       width={320}
+                      className={colorMode === "Black & White" ? "grayscale" : ""}
                     />
                   </div>
                 ))}
@@ -274,18 +278,20 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row justify-between gap-3 mt-6">
+      {/* Buttons */}
+      <div className="flex justify-between mt-8">
         <button
           onClick={onBack}
-          className="w-full sm:w-auto px-6 py-2 rounded-lg bg-gray-300 hover:bg-gray-400 transition"
+          className="px-6 py-3 rounded-lg bg-gray-300 hover:bg-gray-400 transition"
         >
           Back
         </button>
         <button
           onClick={handleNext}
-          className="w-full sm:w-auto px-6 py-2 rounded-lg bg-[#1F6D8B] hover:bg-sky-600 text-white transition"
+          disabled={rangeError !== ""}
+          className="px-8 py-3 rounded-lg bg-[#1F6D8B] hover:bg-sky-600 text-white font-medium transition disabled:opacity-50"
         >
-          Next
+          Review & Confirm →
         </button>
       </div>
     </div>

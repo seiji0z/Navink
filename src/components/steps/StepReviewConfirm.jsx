@@ -2,54 +2,69 @@ import React, { useEffect, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import { supabase } from "../../supabaseClient";
 
-// Load PDF.js worker
 pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
 const StepReviewConfirm = ({ onBack, onNext, data, user, student: initialStudent }) => {
-  const [tokensUsed, setTokensUsed] = useState(0);
   const [student, setStudent] = useState(initialStudent);
+  const [tokensUsed, setTokensUsed] = useState(0);
+  const [calculating, setCalculating] = useState(true);
   const [error, setError] = useState(null);
 
-  // Token rates
-  const getTokensPerPage = (isImage, colorMode) => {
-    if (isImage) return colorMode === "Colored" ? 15 : 10;
-    else return colorMode === "Colored" ? 10 : 1;
-  };
-
-  // Refresh student balance if needed
+  // Always keep student record fresh
   useEffect(() => {
     const fetchStudent = async () => {
       if (!user) return;
-      try {
-        const { data: studRow, error: studErr } = await supabase
-          .from("student")
-          .select("*")
-          .eq("user_id", user.id)
-          .maybeSingle();
-        if (!studErr && studRow) setStudent(studRow);
-      } catch (e) {
-        console.warn("Error fetching student:", e);
-      }
+      const { data: stud, error } = await supabase
+        .from("student")
+        .select("token_balance")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (error) console.warn("Failed to fetch student balance:", error);
+      else setStudent(stud);
     };
     fetchStudent();
   }, [user]);
 
-  // Compute token usage
+  // === CALL BACKEND TO CALCULATE TOKENS ===
   useEffect(() => {
-    if (!data) return;
-    const copies = parseInt(data.copies || 1, 10);
-    const totalPages =
-      (data.selectedPages && data.selectedPages.length) ||
-      parseInt(data.totalPages || 1, 10);
-    const isImagePrint = !!data.isImagePrint;
-    const perPage = getTokensPerPage(isImagePrint, data.colorMode || "Black & White");
-    setTokensUsed(perPage * copies * totalPages);
+    const calculateTokens = async () => {
+      if (!data) {
+        setTokensUsed(0);
+        setCalculating(false);
+        return;
+      }
+
+      const copies = parseInt(data.copies || 1, 10);
+      const pagesToPrint =
+        (data.selectedPages?.length) ||
+        parseInt(data.totalPages || 1, 10);
+
+      setCalculating(true);
+
+      const { data: cost, error } = await supabase.rpc("calculate_print_tokens", {
+        p_is_image: !!data.isImagePrint,
+        p_color_mode: data.colorMode || "Black & White",
+        p_num_pages: pagesToPrint,
+        p_num_copies: copies,
+      });
+
+      if (error) {
+        console.warn("Token calculation failed:", error);
+        setTokensUsed(0);
+        setError("Could not calculate token cost.");
+      } else {
+        setTokensUsed(cost || 0);
+      }
+      setCalculating(false);
+    };
+
+    calculateTokens();
   }, [data]);
 
-  const remainingTokens =
-    student && typeof student.token_balance !== "undefined"
-      ? Number(student.token_balance) - tokensUsed
-      : null;
+  const currentBalance = student?.token_balance != null ? Number(student.token_balance) : null;
+  const remainingTokens = currentBalance !== null ? currentBalance - tokensUsed : null;
+  const hasEnoughTokens = remainingTokens !== null && remainingTokens >= 0;
 
   const handleNext = () => {
     setError(null);
@@ -58,126 +73,105 @@ const StepReviewConfirm = ({ onBack, onNext, data, user, student: initialStudent
     if (!data?.file) return setError("Missing file.");
     if (!student) return setError("Student record not found.");
     if (tokensUsed <= 0) return setError("Token calculation failed.");
-    if (Number(student.token_balance) < tokensUsed)
-      return setError("Insufficient tokens. Please top up.");
+    if (!hasEnoughTokens) return setError("Insufficient tokens. Please top up your balance.");
 
-    // Pass data forward to next step
     onNext({
       ...data,
-      tokensUsed,
+      tokensUsed,        // now from backend
       student,
     });
   };
 
   return (
-    <div className="p-4 sm:p-6 bg-white rounded-2xl shadow-md max-w-5xl mx-auto space-y-6">
-      <h2 className="text-lg sm:text-xl font-semibold text-gray-800 border-b pb-2">
-        Review Print Details
+    <div className="p-6 bg-white rounded-2xl shadow-lg max-w-5xl mx-auto">
+      <h2 className="text-2xl font-bold text-gray-800 border-b pb-3 mb-6">
+        Review & Confirm Print Request
       </h2>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Left: Summary Info */}
-        <div className="space-y-2 text-gray-700 min-w-0">
-          <p className="min-w-0">
-            <strong>File:</strong>{" "}
-            <span className="inline-block max-w-full truncate align-bottom" title={data?.file?.name || "No file selected"}>
-              {data?.file?.name || "No file selected"}
-            </span>
-          </p>
-          <p><strong>Copies:</strong> {data.copies || 1}</p>
-          <p><strong>Total Pages:</strong> {data.totalPages || 1}</p>
-          <p><strong>Paper Size:</strong> {data.paperSize}</p>
-          <p><strong>Color Mode:</strong> {data.colorMode}</p>
-          <p>
-            <strong>Detected Type:</strong>{" "}
-            {data.isImagePrint ? (
-              <span className="text-sky-600 font-medium">Image Print</span>
-            ) : (
-              <span className="text-gray-600">Standard Document</span>
-            )}
-          </p>
-          <p><strong>Print Range:</strong> {data.printRange || "All Pages"}</p>
-          <p>
-            <strong>Print Date:</strong>{" "}
-            {data.printOption === "later"
-              ? data.printDate || "Not scheduled"
-              : "Print Now"}
-          </p>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        {/* Left: Summary */}
+        <div className="space-y-4 text-gray-700">
+          <div className="bg-gray-50 rounded-lg p-5 space-y-3">
+            <p><strong>File:</strong> <span className="font-medium truncate block">{data?.file?.name || "—"}</span></p>
+            <p><strong>Copies:</strong> {data.copies || 1}</p>
+            <p><strong>Pages to Print:</strong> {(data.selectedPages?.length) || data.totalPages || 1}</p>
+            <p><strong>Paper Size:</strong> {data.paperSize || "Default"}</p>
+            <p><strong>Color Mode:</strong> {data.colorMode || "Black & White"}</p>
+            <p>
+              <strong>Type:</strong>{" "}
+              {data.isImagePrint ? (
+                <span className="text-orange-600 font-medium">Image Print</span>
+              ) : (
+                <span className="text-green-700">Standard Document</span>
+              )}
+            </p>
+            <p><strong>Range:</strong> {data.printRange || "All Pages"}</p>
+            <p>
+              <strong>Print Time:</strong>{" "}
+              {data.printOption === "later" ? `Scheduled: ${data.printDate || "—"}` : "Print Now"}
+            </p>
+          </div>
 
-          <hr className="my-4 border-gray-300" />
+          <hr className="border-gray-300" />
 
-          <p>
-            <strong>Tokens Required:</strong>{" "}
-            <span className="text-sky-600 font-semibold">{tokensUsed}</span>
-          </p>
+          <div className="space-y-3 text-lg">
+            <div className="flex justify-between">
+              <span className="font-medium">Tokens Required:</span>
+              <span className="font-bold text-sky-600">
+                {calculating ? "Calculating..." : `${tokensUsed} tokens`}
+              </span>
+            </div>
 
-          <p>
-            <strong>Your Balance:</strong>{" "}
-            <span className="font-semibold">
-              {student && typeof student.token_balance !== "undefined"
-                ? Number(student.token_balance).toFixed(2)
-                : "—"}
-            </span>
-          </p>
+            <div className="flex justify-between">
+              <span className="font-medium">Current Balance:</span>
+              <span className="font-semibold">
+                {currentBalance !== null ? currentBalance.toFixed(2) : "—"}
+              </span>
+            </div>
 
-          <p>
-            <strong>Remaining After Print:</strong>{" "}
-            <span
-              className={`font-semibold ${
-                remainingTokens !== null && remainingTokens < 0
-                  ? "text-red-500"
-                  : "text-green-600"
-              }`}
-            >
-              {remainingTokens === null
-                ? "—"
-                : remainingTokens >= 0
-                ? Number(remainingTokens).toFixed(2)
-                : 0}
-            </span>
-          </p>
+            <div className="flex justify-between text-xl font-bold">
+              <span>Remaining After Print:</span>
+              <span className={remainingTokens !== null && remainingTokens < 0 ? "text-red-600" : "text-green-600"}>
+                {remainingTokens !== null
+                  ? remainingTokens >= 0
+                    ? remainingTokens.toFixed(2)
+                    : "Insufficient"
+                  : "—"}
+              </span>
+            </div>
+          </div>
 
-          {error && <p className="text-red-600 mt-2">{error}</p>}
+          {error && <p className="text-red-600 font-medium bg-red-50 p-3 rounded-lg">{error}</p>}
         </div>
 
         {/* Right: Preview */}
-        <div className="border rounded-xl bg-gray-50 p-4 h-96 overflow-y-auto">
+        <div className="border-2 border-gray-200 rounded-xl bg-gray-50 p-4 h-96 overflow-y-auto">
           {data.previewUrl ? (
-            data?.file?.type?.startsWith("image/") ? (
-              <div className="flex flex-col items-center space-y-3">
+            data.file?.type?.startsWith("image/") ? (
+              <div className="flex flex-col items-center">
                 <img
                   src={data.previewUrl}
-                  alt="Preview"
-                  className={`w-full h-auto max-h-96 object-contain rounded-lg ${
+                  alt="Image preview"
+                  className={`max-w-full max-h-80 object-contain rounded-lg shadow-md ${
                     data.colorMode === "Black & White" ? "grayscale" : ""
                   }`}
                 />
-                <p className="text-sm text-gray-500">
-                  Image preview ({data.copies || 1} copies)
-                </p>
+                <p className="mt-3 text-sm text-gray-500">Image • {data.copies} {data.copies > 1 ? "copies" : "copy"}</p>
               </div>
             ) : (
               <Document file={data.previewUrl} loading="Loading PDF...">
-                {(data.selectedPages?.length
-                  ? data.selectedPages
-                  : Array.from(
-                      { length: data.totalPages || 1 },
-                      (_, i) => i + 1
-                    )
-                ).map((pageNum) => (
-                  <div
-                    key={pageNum}
-                    className="mb-6 border-b border-gray-300 pb-3 last:border-none"
-                  >
-                    <p className="text-sm text-gray-500 mb-2">Page {pageNum}</p>
+                {(data.selectedPages?.length ? data.selectedPages : Array.from(
+                  { length: data.totalPages || 1 },
+                  (_, i) => i + 1
+                )).map((pageNum) => (
+                  <div key={pageNum} className="mb-6 pb-4 border-b last:border-0">
+                    <p className="text-xs text-gray-500 mb-2">Page {pageNum}</p>
                     <Page
                       pageNumber={pageNum}
                       renderTextLayer={false}
                       renderAnnotationLayer={false}
-                      className={`${
-                        data.colorMode === "Black & White" ? "grayscale" : ""
-                      }`}
-                      width={320}
+                      width={340}
+                      className={data.colorMode === "Black & White" ? "grayscale" : ""}
                     />
                   </div>
                 ))}
@@ -191,21 +185,25 @@ const StepReviewConfirm = ({ onBack, onNext, data, user, student: initialStudent
         </div>
       </div>
 
-      {/* Bottom Buttons */}
-      <div className="flex flex-col sm:flex-row justify-between gap-3 mt-6">
+      {/* Buttons */}
+      <div className="flex flex-col sm:flex-row justify-between gap-4 mt-10">
         <button
           onClick={onBack}
-          className="w-full sm:w-auto px-6 py-2 rounded-lg bg-gray-300 hover:bg-gray-400 transition"
+          className="px-8 py-3 rounded-lg bg-gray-300 hover:bg-gray-400 text-gray-800 font-medium transition"
         >
-          Back
+          ← Back
         </button>
 
         <button
           onClick={handleNext}
-          className="w-full sm:w-auto px-6 py-2 rounded-lg bg-blue-500 hover:bg-blue-600 text-white transition"
-          disabled={remainingTokens !== null && remainingTokens < 0}
+          disabled={calculating || !hasEnoughTokens || !!error}
+          className={`px-10 py-3 rounded-lg font-bold text-white transition ${
+            calculating || !hasEnoughTokens
+              ? "bg-gray-400 cursor-not-allowed"
+              : "bg-gradient-to-r from-sky-600 to-blue-700 hover:from-sky-700 hover:to-blue-800 shadow-lg"
+          }`}
         >
-          Continue
+          {calculating ? "Calculating..." : "Confirm & Submit Print Request"}
         </button>
       </div>
     </div>
