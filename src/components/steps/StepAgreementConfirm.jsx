@@ -87,12 +87,14 @@ const StepAgreementConfirm = ({ onBack, onFinish, data, user: propUser, student,
       p_file_name: uniqueFilename,
       p_file_url: fileUrl,
       p_copies: copies,
-      p_color_mode: data.colorMode || "Black & White",
+      p_color_mode: data.colorMode === "Colored" ? "Color" : "Grayscale",
       p_paper_size: data.paperSize || null,
       p_num_pages: totalPages,
       p_page_range: data.printRange || (data.selectedPages?.join(",") || "All"),
       p_print_later: data.printOption === "later",
-      p_scheduled_date: data.printOption === "later" ? data.printDate : null,
+      p_scheduled_date: data.printOption === "later" 
+        ? `${data.printDate} 00:00:00`  // Correct format for timestamp without time zone
+        : null,
       p_is_image_print: !!data.isImagePrint,
     });
 
