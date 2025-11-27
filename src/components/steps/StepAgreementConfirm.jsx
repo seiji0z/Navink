@@ -41,145 +41,166 @@ const StepAgreementConfirm = ({ onBack, onFinish, data, user: propUser, student,
     );
   }
 
-  const handleSubmitPrint = async () => {
-  if (!agreed) return alert("You must agree to continue.");
-  if (!user || !student || !data?.file) {
-    setError("Missing user, student, or file data.");
-    return;
-  }
+const handleSubmitPrint = async () => {
+    if (!agreed) return alert("You must agree to continue.");
+    // Ensure we have the basic data needed
+    if (!user || !student || !data?.file) {
+      setError("Missing user, student, or file data.");
+      return;
+    }
 
-  setProcessing(true);
-  setError(null);
+    setProcessing(true);
+    setError(null);
 
-  const originalFilename = data.file.name;
-  const uniqueFilename = `${Date.now()}-${originalFilename}`;
-  const filePath = `${user.id}/${uniqueFilename}`;
+    const originalFilename = data.file.name;
+    const uniqueFilename = `${Date.now()}-${originalFilename}`;
+    const filePath = `${user.id}/${uniqueFilename}`;
 
-  const copies = parseInt(data.copies || 1, 10);
-  const totalPages =
-    (data.selectedPages && data.selectedPages.length) ||
-    parseInt(data.totalPages || 1, 10);
-  const tokensUsed = data.tokensUsed;
+    const copies = parseInt(data.copies || 1, 10);
+    const totalPages =
+      (data.selectedPages && data.selectedPages.length) ||
+      parseInt(data.totalPages || 1, 10);
+    const tokensUsed = data.tokensUsed;
 
-  if (Number(student.token_balance) < tokensUsed) {
-    setError("Insufficient tokens to proceed.");
-    setProcessing(false);
-    return;
-  }
+    // Check printer ID early
+    const printerIdToSave = data.selectedPrinterId ? parseInt(data.selectedPrinterId) : null;
 
-  try {
-    // 1. Upload file
-    const { error: uploadError } = await supabase.storage
-      .from("print-files")
-      .upload(filePath, data.file, { upsert: false });
-    if (uploadError) throw uploadError;
+    if (Number(student.token_balance) < tokensUsed) {
+      setError("Insufficient tokens to proceed.");
+      setProcessing(false);
+      return;
+    }
 
-    // 2. Create signed URL
-    const { data: signedUrlData, error: signError } = await supabase.storage
-      .from("print-files")
-      .createSignedUrl(filePath, 60 * 60);
-    if (signError) console.warn("Signed URL error:", signError);
-    const fileUrl = signedUrlData?.signedURL || null;
+    try {
+      // 1. Upload file
+      const { error: uploadError } = await supabase.storage
+        .from("print-files")
+        .upload(filePath, data.file, { upsert: false });
+      if (uploadError) throw uploadError;
 
-    // 3. CALL THE NEW RPC (this is correct!)
-    const { data: rpcResult, error: rpcError } = await supabase.rpc("submit_print_request_and_enqueue", {
-  p_student_id: user.id,
-  p_file_name: uniqueFilename,
-  p_file_url: fileUrl,
-  
-  // CHANGED: p_copies -> p_num_copies
-  p_num_copies: copies, 
-  
-  p_color_mode: data.colorMode === "Colored" ? "Color" : "Grayscale",
-  p_paper_size: data.paperSize || null,
-  p_num_pages: totalPages,
-  p_page_range: data.printRange || (data.selectedPages?.join(",") || "All"),
-  p_print_later: data.printOption === "later",
-  p_scheduled_date: data.printOption === "later" 
-    ? `${data.printDate} 00:00:00` 
-    : null,
-  p_is_image_print: !!data.isImagePrint,
-});
-    // If RPC fails → fallback
-    if (rpcError) {
-      console.warn("RPC failed, using fallback:", rpcError);
+      // 2. Create signed URL
+      const { data: signedUrlData, error: signError } = await supabase.storage
+        .from("print-files")
+        .createSignedUrl(filePath, 60 * 60); // 1 hour validity
+        
+      if (signError) console.warn("Signed URL error:", signError);
+      
+      // ✅ FIX 1: Correct property name (signedUrl)
+      const fileUrl = signedUrlData?.signedUrl || null;
 
-      // Fallback: manual insert
-      const { data: studentBalance, error: balanceError } = await supabase
+      // ---------------------------------------------------------
+      // 🔍 DEBUGGING
+      // ---------------------------------------------------------
+      const rpcPayload = {
+        p_student_id: user.id,
+        p_file_name: uniqueFilename,
+        p_file_url: fileUrl,
+        p_num_copies: copies,
+        p_color_mode: data.colorMode === "Colored" ? "Color" : "Grayscale",
+        p_paper_size: data.paperSize || null,
+        p_num_pages: totalPages,
+        p_page_range: data.printRange || (data.selectedPages?.join(",") || "All"),
+        p_print_later: data.printOption === "later",
+        p_scheduled_date: data.printOption === "later" ? `${data.printDate} 00:00:00` : null,
+        p_is_image_print: !!data.isImagePrint,
+        // ✅ FIX 2: Sending the printer ID correctly
+        p_printer_id: printerIdToSave
+      };
+
+      console.group("🚀 SUBMIT PRINT REQUEST");
+      console.log("Payload:", rpcPayload);
+      console.groupEnd();
+
+      // 3. CALL THE RPC
+      const { data: rpcResult, error: rpcError } = await supabase.rpc(
+        "submit_print_request_and_enqueue", 
+        rpcPayload
+      );
+
+      if (rpcError) {
+        // If RPC fails (e.g. Recursion error), we handle it here
+        console.warn("RPC Failed:", rpcError);
+        console.log("Attempting Manual Fallback...");
+
+        // --- FALLBACK LOGIC ---
+        
+        // A. Check Balance Again
+        const { data: studentBalance, error: balanceError } = await supabase
+          .from("student")
+          .select("token_balance")
+          .eq("user_id", user.id)
+          .single();
+
+        if (balanceError || Number(studentBalance.token_balance) < tokensUsed) {
+          throw new Error("Insufficient tokens or unable to verify balance.");
+        }
+
+        const { data: newRequest, error: insertError } = await supabase
+          .from("print_request")
+          .insert({
+            student_id: user.id,
+            file_name: uniqueFilename,
+            file_url: fileUrl,
+            paper_size: data.paperSize || null,
+            num_pages: totalPages,
+            num_copies: copies,
+            print_type: data.colorMode === "Colored" ? "Color" : "Grayscale",
+            datetime_scheduled: data.printOption === "later" ? data.printDate : null,
+            page_range: data.printRange || "All",
+            printer_id: printerIdToSave, // <--- SAVING PRINTER ID
+            // status: "Pending" // <--- REMOVED THIS LINE
+          })
+          .select()
+          .single();
+
+        if (insertError) throw insertError;
+
+        // C. Deduct Tokens
+        await supabase
+          .from("student")
+          .update({ token_balance: studentBalance.token_balance - tokensUsed })
+          .eq("user_id", user.id);
+
+        // D. Create Transaction Record
+        await supabase
+          .from("print_transaction")
+          .insert({
+            request_id: newRequest.request_id,
+            tokens_deducted: tokensUsed,
+            status: "Pending",
+          });
+
+        // E. Add to Queue
+        const { error: queueError } = await supabase
+          .from("print_queue")
+          .insert({
+            request_id: newRequest.request_id,
+            queue_position: null,
+            queue_status: "Waiting",
+          });
+
+        if (queueError) console.warn("Queue Insert Failed:", queueError);
+      }
+
+      alert("Print request submitted successfully!");
+
+      // Refresh student balance
+      const { data: updatedStudent } = await supabase
         .from("student")
-        .select("token_balance")
+        .select("*")
         .eq("user_id", user.id)
         .single();
 
-      if (balanceError || Number(studentBalance.token_balance) < tokensUsed) {
-        throw new Error("Insufficient tokens");
-      }
+      setStudent(updatedStudent);
+      setProcessing(false);
+      onFinish();
 
-      const { data: newRequest, error: insertError } = await supabase
-        .from("print_request")
-        .insert({
-          student_id: user.id,
-          file_name: uniqueFilename,
-          file_url: fileUrl,
-          paper_size: data.paperSize || null,
-          num_pages: totalPages,
-          num_copies: copies,
-          print_type: data.colorMode === "Colored" ? "Color" : "Grayscale",
-          datetime_scheduled: data.printOption === "later" ? data.printDate : null,
-          page_range: data.printRange || "All",
-          status: "Pending",
-        })
-        .select()
-        .single();
-
-      if (insertError) throw insertError;
-
-      // Deduct tokens
-      await supabase
-        .from("student")
-        .update({ token_balance: studentBalance.token_balance - tokensUsed })
-        .eq("user_id", user.id);
-
-      // Transaction
-      await supabase
-        .from("print_transaction")
-        .insert({
-          request_id: newRequest.request_id,
-          tokens_deducted: tokensUsed,
-          status: "Pending",
-        });
-
-      // ADD TO QUEUE (fallback was missing this too!)
-      const { error: queueError } = await supabase
-        .from("print_queue")
-        .insert({
-          request_id: newRequest.request_id,
-          queue_position: null,
-          queue_status: "Waiting",
-        });
-
-      if (queueError) console.warn("Failed to add to queue:", queueError);
+    } catch (err) {
+      console.error("Submission Critical Error:", err);
+      setError(err.message || "Failed to submit print request.");
+      setProcessing(false);
     }
-
-    alert("Print request submitted successfully!");
-
-    // Refresh student balance
-    const { data: updatedStudent } = await supabase
-      .from("student")
-      .select("*")
-      .eq("user_id", user.id)
-      .single();
-
-    setStudent(updatedStudent);
-    setProcessing(false);
-    onFinish();
-  } catch (err) {
-    console.error(err);
-    setError(err.message || "Failed to submit print request.");
-    setProcessing(false);
-  }
-};
-
+  };
   return (
     <div className="p-4 sm:p-6 bg-white rounded-2xl shadow-md max-w-5xl mx-auto space-y-6">
       <h2 className="text-lg sm:text-xl font-semibold text-gray-800 border-b pb-2">

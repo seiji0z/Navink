@@ -30,11 +30,19 @@ const StepChoosePrinter = ({ onNext, onBack, data }) => {
   }, []);
 
   const handleNext = () => {
+    // 1. Check if user actually picked one
     if (!selectedPrinter) {
-      alert("Please select a printer.");
+      alert("Please select a printer from the list.");
       return;
     }
-    onNext({ ...data, selectedPrinter });
+
+    // 2. Pass the ID from the 'printer' table to the next step
+    onNext({
+      ...data,
+      // This ID comes from the object you fetched from the 'printer' table
+      selectedPrinterId: selectedPrinter.printer_id, 
+      selectedPrinterName: selectedPrinter.printer_name
+    });
   };
 
   return (
