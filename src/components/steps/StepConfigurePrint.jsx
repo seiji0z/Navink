@@ -72,7 +72,7 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
     }
   }, [customRange, printRangeOption, totalPages]);
 
-  // === CALL BACKEND FOR TOKEN COST ===
+  // Call Backend for Token Cost
   useEffect(() => {
     const calculateTokenCost = async () => {
       if (!data || selectedPages.length === 0 || copies < 1) {
@@ -108,6 +108,15 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
       return;
     }
 
+    // ✅ FIX: Determine the exact date string
+    // If "now", generate current ISO timestamp. If "later", use selected date.
+    let finalScheduledDate;
+    if (printOption === "now") {
+      finalScheduledDate = new Date().toISOString(); // e.g. "2023-10-27T14:30:00.000Z"
+    } else {
+      finalScheduledDate = printDate; // e.g. "2023-10-28"
+    }
+
     onNext({
       ...data,
       copies,
@@ -115,9 +124,9 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
       colorMode,
       printRange: printRangeOption === "All Pages" ? "All Pages" : customRange,
       printOption,
-      printDate: printOption === "later" ? printDate : null,
+      printDate: finalScheduledDate, // This now always contains a value
       selectedPages,
-      tokenCost, // now from backend
+      tokenCost, 
     });
   };
 
@@ -130,7 +139,6 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Left: Settings */}
         <div className="space-y-5">
-
           {/* Copies */}
           <div>
             <label className="block font-medium text-gray-700">Copies</label>
@@ -170,43 +178,45 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
             </select>
           </div>
 
-          {/* Page Range */}
-          <div>
-            <label className="block font-medium text-gray-700">
-              Print Range ({totalPages} pages total)
-            </label>
-            <div className="flex gap-6 mt-2">
-              <label className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  checked={printRangeOption === "All Pages"}
-                  onChange={() => setPrintRangeOption("All Pages")}
-                />
-                <span>All Pages</span>
+          {/* Page Range (Only show for Documents/PDFs) */}
+          {!data?.isImagePrint && (
+            <div>
+              <label className="block font-medium text-gray-700">
+                Print Range ({totalPages} pages total)
               </label>
-              <label className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  checked={printRangeOption === "Select Pages"}
-                  onChange={() => setPrintRangeOption("Select Pages")}
-                />
-                <span>Select Pages</span>
-              </label>
-            </div>
-
-            {printRangeOption === "Select Pages" && (
-              <div className="mt-3">
-                <input
-                  type="text"
-                  placeholder="e.g. 1-5, 8, 10-12"
-                  value={customRange}
-                  onChange={(e) => setCustomRange(e.target.value)}
-                  className="w-full p-3 border rounded-lg"
-                />
-                {rangeError && <p className="text-red-500 text-sm mt-1">{rangeError}</p>}
+              <div className="flex gap-6 mt-2">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    checked={printRangeOption === "All Pages"}
+                    onChange={() => setPrintRangeOption("All Pages")}
+                  />
+                  <span>All Pages</span>
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    checked={printRangeOption === "Select Pages"}
+                    onChange={() => setPrintRangeOption("Select Pages")}
+                  />
+                  <span>Select Pages</span>
+                </label>
               </div>
-            )}
-          </div>
+
+              {printRangeOption === "Select Pages" && (
+                <div className="mt-3">
+                  <input
+                    type="text"
+                    placeholder="e.g. 1-5, 8, 10-12"
+                    value={customRange}
+                    onChange={(e) => setCustomRange(e.target.value)}
+                    className="w-full p-3 border rounded-lg"
+                  />
+                  {rangeError && <p className="text-red-500 text-sm mt-1">{rangeError}</p>}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Print Date */}
           <div>
@@ -255,20 +265,33 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
         <div>
           <div className="border rounded-xl bg-gray-50 p-4 h-96 overflow-y-auto scrollbar-thin">
             {previewUrl ? (
-              <Document file={previewUrl} loading="Loading preview...">
-                {selectedPages.map((pageNum) => (
-                  <div key={pageNum} className="mb-6 pb-4 border-b last:border-0">
-                    <p className="text-xs text-gray-500 mb-2">Page {pageNum}</p>
-                    <Page
-                      pageNumber={pageNum}
-                      renderTextLayer={false}
-                      renderAnnotationLayer={false}
-                      width={320}
-                      className={colorMode === "Black & White" ? "grayscale" : ""}
-                    />
-                  </div>
-                ))}
-              </Document>
+              data.isImagePrint ? (
+                <div className="flex flex-col items-center">
+                  <img
+                    src={previewUrl}
+                    alt="Preview"
+                    className={`max-w-full h-auto rounded-lg shadow-sm ${
+                      colorMode === "Black & White" ? "grayscale" : ""
+                    }`}
+                  />
+                  <p className="mt-4 text-sm text-gray-500">Image Preview</p>
+                </div>
+              ) : (
+                <Document file={previewUrl} loading="Loading preview...">
+                  {selectedPages.map((pageNum) => (
+                    <div key={pageNum} className="mb-6 pb-4 border-b last:border-0">
+                      <p className="text-xs text-gray-500 mb-2">Page {pageNum}</p>
+                      <Page
+                        pageNumber={pageNum}
+                        renderTextLayer={false}
+                        renderAnnotationLayer={false}
+                        width={320}
+                        className={colorMode === "Black & White" ? "grayscale" : ""}
+                      />
+                    </div>
+                  ))}
+                </Document>
+              )
             ) : (
               <div className="h-full flex items-center justify-center text-gray-400">
                 No preview available

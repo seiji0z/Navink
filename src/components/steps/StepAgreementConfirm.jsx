@@ -1,51 +1,32 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "../../supabaseClient";
 
-const StepAgreementConfirm = ({ onBack, onFinish, data, user: propUser, student, setStudent }) => {
+const StepAgreementConfirm = ({ onBack, onFinish, data, student, setStudent }) => {
   const [agreed, setAgreed] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState(null);
   const [user, setUser] = useState(null);
 
-  // GET REAL USER FROM SUPABASE — NEVER TRUST PROP
+  // Get real user session
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setUser(session?.user ?? null);
     });
-
-    const { data: listener } = supabase.auth.onAuthStateChange((_, session) => {
-      setUser(session?.user ?? null);
-    });
-
-    return () => listener?.subscription?.unsubscribe();
   }, []);
 
-  const safeIsoOrNull = (d) => {
-    if (!d) return null;
-    const dt = new Date(d);
-    return Number.isNaN(dt.getTime()) ? null : dt.toISOString();
-  };
-
-  // Check for data and data.file to prevent TypeError
   if (!data || !data.file) {
     return (
-      <div className="p-4 sm:p-6 bg-white rounded-2xl shadow-md max-w-5xl mx-auto space-y-6">
-        <p className="text-red-600 font-bold text-center">Error: No file data available. Please go back to upload step.</p>
-        <button
-          onClick={onBack}
-          className="w-full sm:w-auto px-6 py-2 rounded-lg bg-gray-300 hover:bg-gray-400 transition"
-        >
-          Back
-        </button>
+      <div className="p-6 bg-white rounded-2xl shadow-md max-w-5xl mx-auto text-center">
+        <p className="text-red-600 font-bold mb-4">Error: Missing file data.</p>
+        <button onClick={onBack} className="px-6 py-2 bg-gray-300 rounded-lg">Back</button>
       </div>
     );
   }
 
-const handleSubmitPrint = async () => {
+  const handleSubmitPrint = async () => {
     if (!agreed) return alert("You must agree to continue.");
-    // Ensure we have the basic data needed
     if (!user || !student || !data?.file) {
-      setError("Missing user, student, or file data.");
+      setError("Missing user or file data.");
       return;
     }
 
@@ -55,14 +36,14 @@ const handleSubmitPrint = async () => {
     const originalFilename = data.file.name;
     const uniqueFilename = `${Date.now()}-${originalFilename}`;
     const filePath = `${user.id}/${uniqueFilename}`;
-
+    
+    // Calculate final counts
     const copies = parseInt(data.copies || 1, 10);
-    const totalPages =
-      (data.selectedPages && data.selectedPages.length) ||
-      parseInt(data.totalPages || 1, 10);
+    const pagesToPrintCount = (data.selectedPages && data.selectedPages.length) 
+      ? data.selectedPages.length 
+      : parseInt(data.totalPages || 1, 10);
+      
     const tokensUsed = data.tokensUsed;
-
-    // Check printer ID early
     const printerIdToSave = data.selectedPrinterId ? parseInt(data.selectedPrinterId) : null;
 
     if (Number(student.token_balance) < tokensUsed) {
@@ -76,131 +57,98 @@ const handleSubmitPrint = async () => {
       const { error: uploadError } = await supabase.storage
         .from("print-files")
         .upload(filePath, data.file, { upsert: false });
+
       if (uploadError) throw uploadError;
 
-      // 2. Create signed URL
-      const { data: signedUrlData, error: signError } = await supabase.storage
+      // 2. Get Public/Signed URL
+      const { data: signedUrlData } = await supabase.storage
         .from("print-files")
-        .createSignedUrl(filePath, 60 * 60); // 1 hour validity
-        
-      if (signError) console.warn("Signed URL error:", signError);
+        .createSignedUrl(filePath, 60 * 60 * 24 * 7); // 1 week validity
       
-      // ✅ FIX 1: Correct property name (signedUrl)
       const fileUrl = signedUrlData?.signedUrl || null;
 
-      // ---------------------------------------------------------
-      // 🔍 DEBUGGING
-      // ---------------------------------------------------------
+      // 3. Prepare Payload
       const rpcPayload = {
         p_student_id: user.id,
         p_file_name: uniqueFilename,
         p_file_url: fileUrl,
-        p_num_copies: copies,
-        p_color_mode: data.colorMode === "Colored" ? "Color" : "Grayscale",
-        p_paper_size: data.paperSize || null,
-        p_num_pages: totalPages,
+        p_num_pages: pagesToPrintCount,
+        p_copies: copies,
+        p_color_mode: data.colorMode === "Colored" ? "Colored" : "Grayscale",
+        p_paper_size: data.paperSize || "Letter",
         p_page_range: data.printRange || (data.selectedPages?.join(",") || "All"),
-        p_print_later: data.printOption === "later",
-        p_scheduled_date: data.printOption === "later" ? `${data.printDate} 00:00:00` : null,
-        p_is_image_print: !!data.isImagePrint,
-        // ✅ FIX 2: Sending the printer ID correctly
-        p_printer_id: printerIdToSave
+        p_printer_id: printerIdToSave,
+        p_is_image: !!data.isImagePrint,
+        // ✅ FIX: Directly use the date calculated in the Configure Step
+        // This will be ISO timestamp for "Now", or YYYY-MM-DD for "Later"
+        p_scheduled_date: data.printDate 
       };
 
-      console.group("🚀 SUBMIT PRINT REQUEST");
-      console.log("Payload:", rpcPayload);
-      console.groupEnd();
+      console.log("🚀 Submitting Payload:", rpcPayload);
 
-      // 3. CALL THE RPC
-      const { data: rpcResult, error: rpcError } = await supabase.rpc(
-        "submit_print_request_and_enqueue", 
-        rpcPayload
-      );
+      // 4. Call RPC
+      const { error: rpcError } = await supabase.rpc("submit_print_request", rpcPayload);
 
       if (rpcError) {
-        // If RPC fails (e.g. Recursion error), we handle it here
-        console.warn("RPC Failed:", rpcError);
-        console.log("Attempting Manual Fallback...");
-
-        // --- FALLBACK LOGIC ---
+        console.warn("RPC Failed, attempting fallback...", rpcError);
         
-        // A. Check Balance Again
-        const { data: studentBalance, error: balanceError } = await supabase
+        // --- FALLBACK LOGIC ---
+        const { error: deductError } = await supabase
           .from("student")
-          .select("token_balance")
-          .eq("user_id", user.id)
-          .single();
+          .update({ token_balance: Number(student.token_balance) - tokensUsed })
+          .eq("user_id", user.id);
+        
+        if (deductError) throw new Error("Failed to deduct tokens.");
 
-        if (balanceError || Number(studentBalance.token_balance) < tokensUsed) {
-          throw new Error("Insufficient tokens or unable to verify balance.");
-        }
-
-        const { data: newRequest, error: insertError } = await supabase
+        const { data: newReq, error: reqError } = await supabase
           .from("print_request")
           .insert({
             student_id: user.id,
             file_name: uniqueFilename,
             file_url: fileUrl,
-            paper_size: data.paperSize || null,
-            num_pages: totalPages,
+            num_pages: pagesToPrintCount,
             num_copies: copies,
             print_type: data.colorMode === "Colored" ? "Color" : "Grayscale",
-            datetime_scheduled: data.printOption === "later" ? data.printDate : null,
-            page_range: data.printRange || "All",
-            printer_id: printerIdToSave, // <--- SAVING PRINTER ID
-            // status: "Pending" // <--- REMOVED THIS LINE
+            paper_size: data.paperSize,
+            page_range: rpcPayload.p_page_range,
+            printer_id: printerIdToSave,
+            datetime_scheduled: rpcPayload.p_scheduled_date, // Uses the same fixed date
+            status: "Pending", 
+            remarks: "Manual Fallback Submission"
           })
           .select()
           .single();
 
-        if (insertError) throw insertError;
+        if (reqError) throw reqError;
 
-        // C. Deduct Tokens
-        await supabase
-          .from("student")
-          .update({ token_balance: studentBalance.token_balance - tokensUsed })
-          .eq("user_id", user.id);
-
-        // D. Create Transaction Record
-        await supabase
-          .from("print_transaction")
-          .insert({
-            request_id: newRequest.request_id,
-            tokens_deducted: tokensUsed,
-            status: "Pending",
-          });
-
-        // E. Add to Queue
-        const { error: queueError } = await supabase
-          .from("print_queue")
-          .insert({
-            request_id: newRequest.request_id,
-            queue_position: null,
-            queue_status: "Waiting",
-          });
-
-        if (queueError) console.warn("Queue Insert Failed:", queueError);
+        await supabase.from("print_transaction").insert({
+          request_id: newReq.request_id,
+          tokens_deducted: tokensUsed,
+          status: "Pending"
+        });
       }
 
-      alert("Print request submitted successfully!");
+      alert("Print request submitted! Please wait for admin approval.");
 
-      // Refresh student balance
+      // Refresh balance
       const { data: updatedStudent } = await supabase
         .from("student")
         .select("*")
         .eq("user_id", user.id)
         .single();
 
-      setStudent(updatedStudent);
+      if (updatedStudent) setStudent(updatedStudent);
+      
       setProcessing(false);
       onFinish();
 
     } catch (err) {
-      console.error("Submission Critical Error:", err);
-      setError(err.message || "Failed to submit print request.");
+      console.error("Submission Error:", err);
+      setError(err.message || "An unexpected error occurred.");
       setProcessing(false);
     }
   };
+
   return (
     <div className="p-4 sm:p-6 bg-white rounded-2xl shadow-md max-w-5xl mx-auto space-y-6">
       <h2 className="text-lg sm:text-xl font-semibold text-gray-800 border-b pb-2">
@@ -208,22 +156,13 @@ const handleSubmitPrint = async () => {
       </h2>
 
       <div className="max-h-[60vh] overflow-y-auto p-4 bg-gray-50 rounded-lg text-gray-700 space-y-3 text-sm leading-relaxed">
-        <h3 className="font-semibold text-lg text-sky-700">
-          Computer Laboratories Printing Policies
-        </h3>
+        <h3 className="font-semibold text-lg text-sky-700">Lab Printing Policies</h3>
         <ul className="list-disc list-inside space-y-1">
-          <li>Printing available at Knowledge Center (BYOD Lab) and Custodian’s Office (D521).</li>
-          <li>Students must bring their own paper for pickup.</li>
-          <li>Each student has 500 tokens per semester (non-transferable).</li>
-          <li>Rates: B&W 1/page, Color 10/page, B&W image 10/page, Color image 15/page.</li>
-          <li>Only academic-related materials may be printed.</li>
-          <li>Misuse of tokens or dishonesty leads to revocation and disciplinary action.</li>
-          <li>All print requests are logged for transparency and compliance.</li>
+          <li>Check your file carefully before submitting. No refunds for user errors.</li>
+          <li>Rates: B&W 1 token/page, Color 10 tokens/page.</li>
+          <li>Once submitted, your request will be <strong>Pending</strong> until approved by an Admin.</li>
+          <li>Approved files will be added to the queue automatically.</li>
         </ul>
-        <p className="mt-4 italic text-gray-600">
-          By proceeding, you confirm compliance with the Data Privacy Act (RA 10173) and affirm that
-          the printed material is academic in nature.
-        </p>
       </div>
 
       <div className="flex items-center gap-3 mt-4">
@@ -235,11 +174,11 @@ const handleSubmitPrint = async () => {
           className="w-5 h-5 accent-sky-600"
         />
         <label htmlFor="agree" className="text-gray-700 text-sm">
-          I have read and agree to the Computer Laboratories Printing Policies and Terms.
+          I agree to the printing policies and confirm my file is ready.
         </label>
       </div>
 
-      {error && <p className="text-red-600 text-sm">{error}</p>}
+      {error && <p className="text-red-600 text-sm font-semibold">{error}</p>}
 
       <div className="flex flex-col sm:flex-row justify-between gap-3 mt-6">
         <button
@@ -256,7 +195,7 @@ const handleSubmitPrint = async () => {
             agreed ? "bg-sky-600 hover:bg-sky-700" : "bg-gray-400 cursor-not-allowed"
           }`}
         >
-          {processing ? "Submitting..." : "Proceed to Print"}
+          {processing ? "Submitting..." : "Submit Request"}
         </button>
       </div>
     </div>
