@@ -15,11 +15,11 @@ function HistoryPage() {
   const [files, setFiles] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // 🧾 Fetch print history for the logged-in student
+  // Fetch print history for the logged-in student
   useEffect(() => {
     const fetchHistory = async () => {
       try {
-        // 1️⃣ Get the current authenticated user
+        // Get the current authenticated user
         const {
           data: { user },
           error: userError,
@@ -31,7 +31,7 @@ function HistoryPage() {
           return;
         }
 
-        // 2️⃣ Fetch print transactions joined with their print request details
+        //  Fetch print transactions joined with their print request details
         const { data, error } = await supabase
           .from("print_transaction")
           .select(
@@ -54,7 +54,7 @@ function HistoryPage() {
 
         if (error) throw error;
 
-        // 3️⃣ Filter for the logged-in student's records only
+        // Filter for the logged-in student's records only
         const studentHistory = data
           .filter((item) => item.print_request?.student_id === user.id)
           .map((item, index) => ({
@@ -84,7 +84,7 @@ function HistoryPage() {
     fetchHistory();
   }, []);
 
-  // 🔍 Filtering logic
+  // Filtering logic
   const filteredFiles = files.filter(
     (file) =>
       (file.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
