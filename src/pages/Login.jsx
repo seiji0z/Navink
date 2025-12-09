@@ -1,17 +1,157 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import logo from "../assets/images/navink-logo.png";
+import { supabase } from "../supabaseClient";
 
 function Login() {
   const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  // This effect checks if the user is logged in
+  // and handles routing AFTER auth, including Google redirect.
+  useEffect(() => {
+    
+    // This is the core logic function that runs on any auth change
+    const handleAuthChange = async (session) => {
+      // If no session (user logged out), do nothing.
+      if (!session) {
+        return; 
+      }
+
+      // Get the authenticated user and their UUID
+      const user = session.user;
+      const userId = user.id; // This is the UUID from auth.users
+
+      // Check if the user is in the Staff table
+      // We query by the 'user_id' (UUID) foreign key
+      const { data: staffData } = await supabase
+        .from('staff')
+        .select('access_level') // Just check if a record exists
+        .eq('user_id', userId)
+        .single();
+
+      if (staffData) {
+        // User is Staff! Send to admin dashboard.
+        navigate('/admin/home', { replace: true });
+        return;
+      }
+
+      // If not staff, check if they are an EXISTING Student
+      // We also query by the 'user_id' (UUID)
+      const { data: studentData } = await supabase
+        .from('student')
+        .select('user_id') // Just check if a record exists
+        .eq('user_id', userId)
+        .single();
+
+      if (studentData) {
+        // User is an existing Student! Send to student home.
+        navigate('/home', { replace: true });
+        return;
+      }
+
+      // If NOT staff AND NOT existing student, it's a NEW user.
+      // We only auto-create profiles for Google sign-ins.
+      if (user.app_metadata.provider === "google") {
+        const fullName = user.user_metadata?.full_name || user.user_metadata?.name || "New Student";
+        const profilePhoto = user.user_metadata?.avatar_url || null;
+
+        // Check if student already exists
+        const { data: existingStudent } = await supabase
+          .from("student")
+          .select("user_id")
+          .eq("user_id", userId)
+          .single();
+
+        if (!existingStudent) {
+          const { error: insertError } = await supabase
+            .from("student")
+            .insert({
+              user_id: userId,
+              full_name: fullName,
+              profile_photo: profilePhoto,
+              email: user.email
+            });
+
+          if (insertError) {
+            alert(`Error creating student profile: ${insertError.message}. Please contact an administrator.`);
+            await supabase.auth.signOut();
+            return;
+          }
+        }
+
+        // Go to student home either way
+        navigate("/home", { replace: true });
+        return;
+      }
+
+      // Handle other cases (e.g., email/pass login for an unknown user)
+      // This user is authenticated but has no profile in 'staff' or 'student'.
+      alert('Login failed. Your account is not registered in the system. Please use Google to sign up or contact an administrator.');
+      await supabase.auth.signOut();
+      navigate('/login', { replace: true });
+    };
+
+    // Check session on initial page load
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      handleAuthChange(session);
+    });
+
+    // Listen for future auth events (login/logout/redirect)
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      handleAuthChange(session);
+    });
+
+    // Cleanup the listener when the component unmounts
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [navigate]); // Dependency array
+
+  // Handles email/password sign-in
+  const handleEmailSignIn = async (e) => {
     e.preventDefault();
-    navigate("/home");
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email,
+        password: password,
+      });
+
+      if (error) {
+        throw error;
+      }
+      // The useEffect hook will handle the navigation
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleLogoClick = () => {
-    navigate("/admin/home");
+  // Handles Google sign-in
+  const signInWithGoogle = async () => {
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          // Optional: You can request specific scopes if needed
+        }
+      });
+      if (error) {
+        throw error;
+      }
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      // Loading state will persist until redirect
+      setLoading(true);
+    }
   };
 
   return (
@@ -32,7 +172,7 @@ function Login() {
             Log in to your account
           </p>
 
-          <form className="space-y-5" onSubmit={handleSubmit}>
+          <form className="space-y-5" onSubmit={handleEmailSignIn}>
             <div>
               <label
                 htmlFor="email"
@@ -44,6 +184,9 @@ function Login() {
                 type="email"
                 id="email"
                 className="w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-400"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                disabled={loading}
               />
             </div>
 
@@ -56,7 +199,7 @@ function Login() {
                   Password
                 </label>
                 <a
-                  href="#"
+                  href="#" // TODO: Implement password reset
                   className="text-xs text-sky-500 hover:underline font-medium"
                 >
                   Reset password
@@ -66,14 +209,18 @@ function Login() {
                 type="password"
                 id="password"
                 className="w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-sky-400"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                disabled={loading}
               />
             </div>
 
             <button
               type="submit"
-              className="w-full bg-sky-700 text-white rounded-full py-2.5 -mb-0.5 font-medium hover:bg-sky-800 transition cursor-pointer"
+              className="w-full bg-sky-700 text-white rounded-full py-2.5 -mb-0.5 font-medium hover:bg-sky-800 transition cursor-pointer disabled:opacity-50"
+              disabled={loading}
             >
-              Sign in
+              {loading ? "Signing in..." : "Sign in"}
             </button>
           </form>
 
@@ -85,14 +232,16 @@ function Login() {
 
           <button
             type="button"
-            className="w-full flex items-center justify-center border border-gray-300 rounded-full py-2.5 text-sm hover:bg-gray-50 transition cursor-pointer"
+            className="w-full flex items-center justify-center border border-gray-300 rounded-full py-2.5 text-sm hover:bg-gray-50 transition cursor-pointer disabled:opacity-50"
+            onClick={signInWithGoogle}
+            disabled={loading}
           >
             <img
               src="https://www.svgrepo.com/show/475656/google-color.svg"
               alt="Google"
               className="w-5 h-5 mr-2"
             />
-            Continue with Google
+            {loading ? "Redirecting..." : "Continue with Google"}
           </button>
         </div>
 
@@ -102,9 +251,7 @@ function Login() {
           <img
             src={logo}
             alt="Navink Logo"
-            className="w-64 mb-3 cursor-pointer transition-transform hover:scale-105"
-            onClick={handleLogoClick}
-            title="Go to Admin Dashboard"
+            className="w-64 mb-3"
           />
           <h1
             className="text-5xl font-semibold pb-7 select-none"
@@ -115,7 +262,7 @@ function Login() {
         </div>
       </div>
     </div>
-  );
+  );  
 }
 
 export default Login;

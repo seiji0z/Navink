@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 
 import dashboardIcon from "../assets/icons/dashboard-icon.png";
@@ -6,32 +6,100 @@ import savedIcon from "../assets/icons/saved-files-icon.png";
 import printIcon from "../assets/icons/print-files-icon.png";
 import historyIcon from "../assets/icons/history-icon.png";
 import logo from "../assets/images/navink-logo.png";
-import profilePic from "../assets/images/gab.png";
+import { supabase } from "../supabaseClient";
 
-function Sidebar({ isOpen, setIsOpen }) {
+function Sidebar({ isOpen, setIsOpen, mobileOpen = false, setMobileOpen = () => {} }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [userName, setUserName] = useState("");
+  const [userEmail, setUserEmail] = useState("");
+  const [profileUrl, setProfileUrl] = useState("");
 
-  const handleLogout = () => {
-    // localStorage.removeItem("token");
-    // sessionStorage.clear();
-    navigate("/login");
+  useEffect(() => {
+    const getUserInfo = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      const user = session?.user;
+
+      if (user) {
+        setUserEmail(user.email);
+
+        const name =
+          user.user_metadata?.full_name ||
+          `${user.user_metadata?.first_name || ""} ${
+            user.user_metadata?.last_name || ""
+          }`.trim();
+
+        setUserName(name || "User");
+
+        setProfileUrl(user.user_metadata?.avatar_url);
+      }
+    };
+
+    getUserInfo();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        if (session?.user) {
+          const user = session.user;
+          setUserEmail(user.email);
+          const name =
+            user.user_metadata?.full_name ||
+            `${user.user_metadata?.first_name || ""} ${
+              user.user_metadata?.last_name || ""
+            }`.trim();
+          setUserName(name || "User");
+
+          setProfileUrl(user.user_metadata?.avatar_url);
+        } else {
+          setUserName("");
+          setUserEmail("");
+          setProfileUrl("");
+        }
+      }
+    );
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  const handleLogout = async () => {
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      localStorage.clear();
+      sessionStorage.clear();
+      navigate("/login", { replace: true });
+    } catch (error) {
+      console.error("Error signing out:", error.message);
+      alert("Error logging out. Please try again.");
+    }
   };
 
   const isActive = (path) => location.pathname === path;
 
   return (
-    <aside
-      className={`relative text-white h-screen p-6 flex flex-col justify-between transition-all duration-300 bg-navi ${
-        isOpen ? "w-64" : "w-20"
-      }`}
-      style={{
-        borderTopRightRadius: "50px",
-        borderBottomRightRadius: "50px",
-        fontFamily: "Poppins-Regular, sans-serif",
-      }}
-    >
+    <>
+      {/* Mobile Backdrop */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 bg-black/30 z-30 md:hidden"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
+
+      <aside
+        className={`text-white h-screen p-6 flex flex-col justify-between transition-all duration-300 bg-navi 
+        fixed top-0 left-0 z-40 transform md:relative md:translate-x-0 
+        ${mobileOpen ? "translate-x-0" : "-translate-x-full"} md:translate-x-0
+        ${isOpen ? "md:w-64" : "md:w-20"} w-64`}
+        style={{
+          borderTopRightRadius: "50px",
+          borderBottomRightRadius: "50px",
+          fontFamily: "Poppins-Regular, sans-serif",
+        }}
+      >
       {/* Top Section */}
       <div>
         <div className="flex items-center mb-8">
@@ -106,7 +174,6 @@ function Sidebar({ isOpen, setIsOpen }) {
               <img src={savedIcon} alt="Policies" className="w-6 h-6 mr-2" />
               {isOpen && "Policies"}
             </li>
-
           </ul>
         </nav>
       </div>
@@ -121,7 +188,7 @@ function Sidebar({ isOpen, setIsOpen }) {
         >
           <div className="flex-shrink-0 w-10 h-10">
             <img
-              src={profilePic}
+              src={profileUrl}
               alt="Profile"
               className="w-10 h-10 rounded-full border-2 border-white object-cover"
             />
@@ -129,10 +196,10 @@ function Sidebar({ isOpen, setIsOpen }) {
           {isOpen && (
             <div className="ml-3 overflow-hidden">
               <p className="font-semibold text-white leading-tight">
-                Gabriel Flores
+                {userName || "Loading..."}
               </p>
               <p className="text-xs text-gray-300 leading-tight">
-                2240853@slu.edu.ph
+                {userEmail || ""}
               </p>
             </div>
           )}
@@ -148,7 +215,7 @@ function Sidebar({ isOpen, setIsOpen }) {
               <li
                 className="px-4 py-2 hover:bg-sky-100 cursor-pointer"
                 onClick={() => {
-                  navigate("/profile"); 
+                  navigate("/profile");
                   setShowProfileMenu(false);
                 }}
               >
@@ -165,14 +232,15 @@ function Sidebar({ isOpen, setIsOpen }) {
         )}
       </div>
 
-      {/* Collapse Button */}
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="absolute top-1/2 right-[-12px] transform -translate-y-1/2 bg-white text-[#1F6D8B] rounded-full w-6 h-6 flex items-center justify-center shadow-md hover:bg-sky-100"
-      >
-        {isOpen ? "<" : ">"}
-      </button>
-    </aside>
+        {/* Collapse Button (desktop only) */}
+        <button
+          onClick={() => setIsOpen(!isOpen)}
+          className="hidden md:flex absolute top-1/2 right-[-12px] transform -translate-y-1/2 bg-white text-[#1F6D8B] rounded-full w-6 h-6 items-center justify-center shadow-md hover:bg-sky-100"
+        >
+          {isOpen ? "<" : ">"}
+        </button>
+      </aside>
+    </>
   );
 }
 

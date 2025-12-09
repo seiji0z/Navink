@@ -1,69 +1,75 @@
-import React from "react";
+// components/systemConfiguration/AuditLog.jsx
+import React, { useEffect, useState } from "react";
+import { supabase } from "../../../supabaseClient";
 
-function AuditLog({ auditLogs }) {
+export default function AuditLog() {
+  const [logs, setLogs] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchLogs = async () => {
+      const { data, error } = await supabase
+        .from("audit_log")
+        .select(`
+          datetime_created,
+          staff_id,
+          action,
+          details,
+          staff:staff_id (email, full_name)
+        `)
+        .order("datetime_created", { ascending: false })
+        .limit(50);
+
+      if (error) {
+        console.error("Error fetching audit logs:", error);
+      } else {
+        setLogs(data || []);
+      }
+      setLoading(false);
+    };
+    fetchLogs();
+  }, []);
+
+  const formatDetail = (log) => {
+    const d = log.details;
+    if (log.action === "Update Printer Status") {
+      return `${d.printer_name} (${d.location}) → ${d.old_value} to ${d.new_value}`;
+    }
+    if (log.action === "Update Setting") {
+      const names = {
+        default_paper_size: "Default Paper Size",
+        default_copies: "Default Copies",
+        default_duplex: "Default Duplex",
+        default_color_mode: "Default Color Mode",
+      };
+      const name = names[d.setting_key] || d.setting_key;
+      return `${name}: ${d.old_value} → ${d.new_value}`;
+    }
+    return JSON.stringify(d);
+  };
+
+  if (loading) return <p>Loading audit log...</p>;
+
   return (
-    <div className="flex-1 flex flex-col">
-      <h2 className="text-lg font-semibold text-gray-700 mb-4">
-        Audit Log for Settings Changes
-      </h2>
-
-      {/* Filter */}
-      <div className="mb-4 flex gap-3 items-center">
-        <span className="text-sm font-medium text-gray-600">
-          Filter by Admin
-        </span>
-        <input
-          type="text"
-          placeholder="dd/mm/yyyy"
-          className="px-4 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-sky-300 w-40"
-        />
-      </div>
-
-      {/* Table */}
-      <div className="flex-1 overflow-x-auto border border-gray-200 rounded-2xl">
-        <table className="w-full text-sm text-left">
-          <thead className="text-xs text-gray-500 uppercase bg-gray-50">
-            <tr>
-              <th className="px-4 py-3">Timestamp</th>
-              <th className="px-4 py-3">Administrator</th>
-              <th className="px-4 py-3">Setting Changed</th>
-              <th className="px-4 py-3">Old Value</th>
-              <th className="px-4 py-3">New Value</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-200">
-            {auditLogs.map((log, idx) => (
-              <tr key={idx} className="hover:bg-gray-50 transition">
-                <td className="px-4 py-3 text-gray-900">{log.timestamp}</td>
-                <td className="px-4 py-3 text-gray-700">{log.admin}</td>
-                <td className="px-4 py-3 text-gray-700">{log.setting}</td>
-                <td className="px-4 py-3 text-gray-600">{log.oldValue}</td>
-                <td className="px-4 py-3 font-medium text-gray-900">
-                  {log.newValue}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Footer */}
-      <div className="mt-4 flex justify-between items-center text-sm text-gray-500">
-        <span>Showing 1-2 of 10 entries</span>
-        <div className="flex gap-1">
-          <button className="w-8 h-8 border rounded-md text-xs text-gray-600 hover:bg-gray-100 flex items-center justify-center">
-            1
-          </button>
-          <button className="w-8 h-8 border rounded-md text-xs text-gray-400 bg-gray-100">
-            2
-          </button>
-          <button className="w-8 h-8 border rounded-md text-xs text-gray-400 bg-gray-100">
-            3
-          </button>
+    <div className="bg-white rounded-3xl p-6 shadow-md">
+      <h2 className="text-lg font-semibold text-gray-700 mb-4">Recent Audit Log</h2>
+      {logs.length === 0 ? (
+        <p className="text-sm text-gray-500 italic">No activity recorded yet.</p>
+      ) : (
+        <div className="space-y-3 max-h-96 overflow-y-auto text-sm">
+          {logs.map((log, i) => (
+            <div key={i} className="border-b border-gray-200 pb-3 last:border-0">
+              <div className="flex justify-between text-xs text-gray-500">
+                <span className="font-medium text-gray-700">
+                  {log.staff?.email || log.staff_id}
+                </span>
+                <span>{new Date(log.datetime_created).toLocaleString()}</span>
+              </div>
+              <p className="mt-1 text-gray-800">{formatDetail(log)}</p>
+            </div>
+          ))}
         </div>
-      </div>
+      )}
     </div>
   );
 }
-
-export default AuditLog;

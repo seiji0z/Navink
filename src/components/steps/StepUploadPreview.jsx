@@ -1,155 +1,152 @@
 import React, { useState } from "react";
+import { Document, pdfjs } from "react-pdf";
+
+pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
 const StepUploadPreview = ({ onNext }) => {
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [classification, setClassification] = useState(null);
-  const [isImagePrint, setIsImagePrint] = useState(false); // ✅ added this
-
-  // Detect whether an image covers ≥60% of the area (rough estimation)
-  const analyzeImageContent = (file) => {
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.src = URL.createObjectURL(file);
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        const ctx = canvas.getContext("2d");
-        canvas.width = img.width;
-        canvas.height = img.height;
-        ctx.drawImage(img, 0, 0, img.width, img.height);
-
-        const imageData = ctx.getImageData(0, 0, img.width, img.height).data;
-        let coloredPixels = 0;
-        const totalPixels = img.width * img.height;
-
-        // Count pixels that are not near-white
-        for (let i = 0; i < imageData.length; i += 4) {
-          const [r, g, b] = [imageData[i], imageData[i + 1], imageData[i + 2]];
-          const brightness = (r + g + b) / 3;
-          if (brightness < 240) coloredPixels++; // not pure white
-        }
-
-        const coverage = (coloredPixels / totalPixels) * 100;
-        resolve(coverage >= 60); // true if ≥60% image area
-      };
-    });
-  };
+  const [totalPages, setTotalPages] = useState(null); // null = not loaded
+  const [classification, setClassification] = useState("");
+  const [isImagePrint, setIsImagePrint] = useState(false);
 
   const handleFileChange = async (e) => {
-    const selected = e.target.files[0];
+    const selected = e.target.files?.[0];
     if (!selected) return;
 
     setFile(selected);
     setPreviewUrl(URL.createObjectURL(selected));
+    setTotalPages(null);
+    setClassification("Analyzing...");
+    setIsImagePrint(false);
 
-    const isImageFile = selected.type.startsWith("image/");
-    let classificationResult = "Standard Printing (Text/Document)";
-    let isImagePrintDetected = false;
+    const isImage = selected.type.startsWith("image/");
 
-    if (isImageFile) {
-      const imageHasHighCoverage = await analyzeImageContent(selected);
-      if (imageHasHighCoverage) {
-        classificationResult = "Image Printing (≥60% image content)";
-        isImagePrintDetected = true;
-      } else {
-        classificationResult = "Standard Image (Text + Image <60%)";
-      }
+    if (isImage) {
+      setTotalPages(1);
+      setIsImagePrint(true);
+      setClassification("Image Printing");
+      return;
     }
 
-    setClassification(classificationResult);
-    setIsImagePrint(isImagePrintDetected); // ✅ properly sets flag
+    if (selected.type === "application/pdf" || selected.name.toLowerCase().endsWith(".pdf")) {
+      try {
+        const loadingTask = pdfjs.getDocument(URL.createObjectURL(selected));
+        const pdf = await loadingTask.promise;
+        const pages = pdf.numPages;
+
+        setTotalPages(pages);
+        setIsImagePrint(false);
+        setClassification(pages === 1 ? "Single-page PDF" : "PDF Document");
+
+        // Optional: Smart image detection (if first page has no text)
+        try {
+          const page = await pdf.getPage(1);
+          const textContent = await page.getTextContent();
+          const hasText = textContent.items.length > 5; // arbitrary threshold
+          if (!hasText && pages <= 3) {
+            setIsImagePrint(true);
+            setClassification("Image-heavy PDF (Treated as Image Print)");
+          }
+        } catch (e) {
+          // ignore text extraction errors
+        }
+      } catch (err) {
+        console.warn("PDF failed to load:", err);
+        setTotalPages(1);
+        setClassification("PDF (Failed to read)");
+      }
+    } else {
+      setTotalPages(1);
+      setClassification("Unsupported file type");
+    }
   };
 
-  const handleUpload = () => {
-    if (!file) return alert("Please select a file first!");
-    setLoading(true);
+  const handleNext = () => {
+    if (!file || totalPages === null) {
+      alert("Please wait for file analysis to complete.");
+      return;
+    }
 
-    setTimeout(() => {
-      setLoading(false);
-      // ✅ Pass all important data to next step
-      if (onNext && typeof onNext === "function") {
-        onNext({ file, classification, isImagePrint });
-      } else {
-        console.warn("⚠️ onNext is not defined or not a function");
-      }
-    }, 2000);
+    onNext({
+      file,
+      previewUrl,
+      totalPages,
+      isImagePrint,
+      classification,
+    });
   };
 
   return (
-    <div className="relative w-full max-w-2xl mx-auto bg-white rounded-2xl shadow-md p-8">
-      {/* Loading overlay */}
+    <div className="relative w-full max-w-2xl mx-auto bg-white rounded-2xl shadow-md p-4 sm:p-6">
       {loading && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/80 backdrop-blur-sm rounded-2xl z-20">
-          <div className="w-12 h-12 border-4 border-sky-500 border-t-transparent rounded-full animate-spin mb-3"></div>
-          <p className="text-sky-600 font-medium">Uploading your file...</p>
+        <div className="absolute inset-0 flex items-center justify-center bg-white/80 backdrop-blur-sm rounded-2xl z-20">
+          <div className="w-12 h-12 border-4 border-sky-500 border-t-transparent rounded-full animate-spin"></div>
         </div>
       )}
 
-      <h2 className="text-2xl font-semibold text-sky-700 mb-6">
+      <h2 className="text-xl sm:text-2xl font-semibold text-sky-700 mb-6">
         Upload and Preview File
       </h2>
 
-      {/* Upload box */}
-      <div className="flex flex-col items-center border-2 border-dashed border-sky-300 rounded-xl p-6 hover:bg-sky-50 transition">
+      <div className="flex flex-col items-center border-2 border-dashed border-sky-300 rounded-xl p-16 hover:bg-sky-50 transition">
         <input
           id="fileUpload"
           type="file"
+          accept="application/pdf,image/*"
           onChange={handleFileChange}
           className="hidden"
         />
         <label
           htmlFor="fileUpload"
-          className="cursor-pointer bg-[#1F6D8B] hover:bg-sky-600 text-white px-5 py-2 rounded-md transition"
+          className="cursor-pointer bg-[#1F6D8B] hover:bg-sky-600 text-white px-6 py-3 rounded-lg font-medium transition"
         >
           Choose File
         </label>
 
-        {file ? (
-          <>
-            <p className="mt-3 text-gray-700">
-              Selected: <span className="font-semibold">{file.name}</span>
+        {file && (
+          <div className="mt-4 text-center space-y-1">
+            <p className="text-gray-700">
+              <strong>{file.name}</strong>
             </p>
-            {classification && (
-              <p
-                className={`mt-1 text-sm font-medium ${
-                  classification.includes("Image")
-                    ? "text-sky-600"
-                    : "text-gray-600"
-                }`}
-              >
-                Detected as: {classification}
-              </p>
+            {totalPages !== null ? (
+              <>
+                <p className="text-sm font-medium text-sky-600">
+                  {classification}
+                </p>
+                <p className="text-sm text-gray-600">
+                  Pages: {totalPages} {isImagePrint && "→ Image Print"}
+                </p>
+              </>
+            ) : (
+              <p className="text-sm text-gray-500">Analyzing file...</p>
             )}
-          </>
-        ) : (
-          <p className="mt-3 text-gray-500 text-sm">No file chosen yet</p>
+          </div>
         )}
       </div>
 
-      {/* File preview */}
       {previewUrl && (
-        <div className="mt-6 border rounded-lg overflow-hidden">
-          <iframe
-            src={previewUrl}
-            title="File Preview"
-            className="w-full h-80"
-          ></iframe>
+        <div className="mt-6 border rounded-lg overflow-hidden shadow-sm">
+          {file.type.startsWith("image/") ? (
+            <img src={previewUrl} alt="Preview" className="w-full max-h-96 object-contain" />
+          ) : (
+            <iframe src={previewUrl} title="PDF Preview" className="w-full h-96" />
+          )}
         </div>
       )}
 
-      {/* Buttons */}
-      <div className="flex justify-end space-x-3 mt-8">
+      <div className="flex justify-end mt-8">
         <button
-          onClick={handleUpload}
-          disabled={!file || loading}
-          className={`px-6 py-2 rounded-lg font-medium transition ${
-            file && !loading
-              ? "bg-sky-500 text-white hover:bg-sky-600"
-              : "bg-gray-300 text-gray-600 cursor-not-allowed"
+          onClick={handleNext}
+          disabled={!file || totalPages === null}
+          className={`px-8 py-3 rounded-lg font-medium transition ${
+            file && totalPages !== null
+              ? "bg-sky-600 text-white hover:bg-sky-700"
+              : "bg-gray-300 text-gray-500 cursor-not-allowed"
           }`}
         >
-          Upload & Continue
+          Continue →
         </button>
       </div>
     </div>

@@ -21,12 +21,9 @@ import Config from "./admin/pages/Configuration";
 function App() {
   const [showSplash, setShowSplash] = useState(true);
 
-  useEffect(() => {
-    const timer = setTimeout(() => setShowSplash(false), 3000);
-    return () => clearTimeout(timer);
-  }, []);
-
-  if (showSplash) return <Splash />;
+  if (showSplash) {
+    return <Splash onFinish={() => setShowSplash(false)} />;
+  }
 
   return (
     <BrowserRouter>
@@ -48,7 +45,6 @@ function App() {
         <Route path="/admin/queue" element={<Queue />} />
         <Route path="/admin/usage" element={<Usage />} />
         <Route path="/admin/config" element={<Config />} />
-
       </Routes>
     </BrowserRouter>
   );
