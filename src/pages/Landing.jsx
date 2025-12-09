@@ -14,7 +14,6 @@ import yellowStar from "../assets/images/yellow-asterisk.png";
 function Landing() {
   return (
     <div className="relative flex min-h-screen items-center justify-center bg-gradient-to-b from-sky-200 to-rose-100">
-      {/* Images */}
       <img
         src={blueU}
         alt="Blue U"
