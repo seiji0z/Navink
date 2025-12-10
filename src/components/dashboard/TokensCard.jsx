@@ -45,14 +45,17 @@ function Tokens() {
   }
 
   return (
-    <div className="col-span-1 w-full flex justify-center items-center min-h-[320px]">
-      <div className="w-[240px] h-[240px] sm:w-[300px] sm:h-[300px] rounded-full bg-white flex flex-col justify-center items-center shadow border-8 border-[#61C580] shrink-0 mx-auto">
-        <h3 className="text-2xl font-medium text-gray-500">Available Tokens</h3>
-        <p className="text-5xl sm:text-6xl font-bold text-green-600 mt-2 pb-5">
-          {tokens} <span className="text-xl sm:text-2xl font-normal text-gray-500">/ {maxTokens}</span>
-        </p>
-        <p className="text-center text-gray-400 mt-1">
-          Tokens will reset at the start <br /> of the next semester
+    <div className="col-span-1 md:col-span-2 xl:col-span-1 w-full flex justify-center items-center h-full min-h-[280px]">
+      <div className="relative w-full max-w-[300px] aspect-square rounded-full bg-white flex flex-col justify-center items-center shadow-lg border-[6px] sm:border-8 border-[#61C580] mx-auto p-4">
+        <h3 className="text-lg sm:text-2xl font-medium text-gray-500">Available Tokens</h3>
+        
+        <div className="flex items-baseline gap-1 mt-2 pb-2 sm:pb-5">
+            <span className="text-4xl sm:text-6xl font-bold text-green-600">{tokens}</span>
+            <span className="text-lg sm:text-2xl font-normal text-gray-400">/ {maxTokens}</span>
+        </div>
+
+        <p className="text-center text-xs sm:text-sm text-gray-400 px-2 leading-tight">
+          Tokens will reset at the start<br className="hidden sm:block"/> of the next semester
         </p>
       </div>
     </div>

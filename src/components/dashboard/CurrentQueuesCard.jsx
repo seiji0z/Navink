@@ -137,31 +137,35 @@ function CurrentQueues() {
               return (
                 <li
                   key={queue.id}
-                  className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-2 rounded-xl border-[#1F6D8B] p-3 gap-3"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between border-2 rounded-xl border-[#1F6D8B] p-3 gap-3 sm:gap-4 bg-white"
                 >
-                  <div className="flex items-start gap-2 min-w-0">
-                    <img src={fileQueueIcon} alt="" className="h-10 w-10 p-1 flex-shrink-0" />
-                    <div className="min-w-0">
-                      <p className="font-medium truncate" title={queue.name}>{queue.name}</p>
+                  <div className="flex items-start gap-3 w-full sm:w-auto overflow-hidden">
+                    <img src={fileQueueIcon} alt="" className="h-10 w-10 flex-shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium truncate text-navi" title={queue.name}>{queue.name}</p>
                       <p className="text-sm text-gray-500 truncate" title={queue.details}>{queue.details}</p>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between sm:justify-end gap-3">
-                    <div className="text-green-600 font-semibold whitespace-nowrap">
-                      {queue.tokens} Tokens
+                  <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-4 w-full sm:w-auto mt-1 sm:mt-0 border-t sm:border-0 pt-2 sm:pt-0 border-gray-100">
+                    <div className="flex flex-col sm:items-end">
+                        <span className="text-green-600 font-semibold text-sm whitespace-nowrap">
+                            {queue.tokens} Tokens
+                        </span>
+                        <span className="text-xs text-gray-400 sm:hidden">Cost</span>
                     </div>
-                    <div className="text-gray-700 whitespace-nowrap">{queue.position}</div>
+                    
+                    <div className="flex flex-col sm:items-end">
+                        <span className="text-gray-700 text-sm whitespace-nowrap">{queue.position}</span>
+                        <span className="text-xs text-gray-400 sm:hidden">Position</span>
+                    </div>
+
                     <div
-                      className="flex text-sm px-2 py-1 text-black rounded-lg items-center justify-center gap-2 w-[120px]"
+                      className="flex text-xs sm:text-sm px-2 py-1.5 text-black rounded-lg items-center justify-center gap-1.5 w-auto min-w-[100px]"
                       style={{ backgroundColor: style.bg }}
                     >
-                      <img
-                        src={style.icon}
-                        alt={`${queue.status} icon`}
-                        className="h-4"
-                      />
-                      <p className="truncate">{queue.status}</p>
+                      <img src={style.icon} alt="" className="h-3 sm:h-4 w-3 sm:w-4" />
+                      <span className="font-medium truncate max-w-[80px]">{queue.status}</span>
                     </div>
                   </div>
                 </li>

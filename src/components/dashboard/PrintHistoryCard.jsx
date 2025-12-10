@@ -63,35 +63,32 @@ function PrintHistory() {
   }, []);
 
   return (
-    <div className="bg-white rounded-3xl p-6 shadow-md col-span-1 lg:col-span-2 h-full flex flex-col">
-      {/* Header section */}
-      <div className="flex justify-between items-start mb-6 shrink-0">
+<div className="bg-white rounded-3xl p-5 sm:p-6 shadow-md col-span-1 md:col-span-2 h-full flex flex-col min-h-[400px]">
+      <div className="flex flex-row justify-between items-start mb-4 sm:mb-6 shrink-0 gap-4">
         <h3
-          className="text-xl font-medium text-gray-500"
+          className="text-lg sm:text-xl font-medium text-gray-500 pt-2"
           style={{ fontFamily: "Poppins-SemiBold, sans-serif" }}
         >
           Print History
         </h3>
 
-        {/* Total Print Requests Summary */}
-        <div className="text-right pt-1">
-          <p className="text-4xl font-bold text-yellow-500 leading-tight">
-            {loading ? "…" : printHistory.length}
+        <div className="text-right bg-blue-50 px-4 py-2 rounded-xl border border-blue-100">
+          <p className="text-2xl sm:text-4xl font-bold text-blue-500 leading-none">
+            {loading ? "..." : printHistory.length}
           </p>
-          <p className="text-sm text-gray-400 -mt-1">
-            total prints accomplished
+          <p className="text-xs sm:text-sm text-gray-500 mt-1">
+            total prints
           </p>
         </div>
       </div>
 
-      {/* Desktop table */}
-      <div className="hidden md:block overflow-x-auto flex-1">
+      <div className="hidden md:block overflow-x-auto flex-1 custom-scrollbar">
         {loading ? (
           <p className="text-gray-400 text-center">Loading print history...</p>
         ) : printHistory.length === 0 ? (
           <p className="text-gray-400 text-sm text-center italic py-4">No print history found.</p>
         ) : (
-          <table className="min-w-[720px] w-full text-left text-sm">
+          <table className="w-full text-left text-sm">
             <thead className="sticky top-0 bg-white">
               <tr className="text-gray-500 border-b">
                 <th className="pb-2 pr-2">File ID</th>
@@ -118,27 +115,33 @@ function PrintHistory() {
         )}
       </div>
 
-      {/* Mobile list */}
-      <div className="md:hidden flex-1 overflow-y-auto flex flex-col gap-3">
+      <div className="md:hidden flex-1 overflow-y-auto flex flex-col gap-3 pr-1">
         {loading ? (
-          <p className="text-gray-400 text-center">Loading print history...</p>
+          <p className="text-gray-400 text-center py-8">Loading...</p>
         ) : printHistory.length === 0 ? (
-          <p className="text-gray-400 text-sm text-center italic py-4">No print history found.</p>
+          <p className="text-gray-400 text-sm text-center italic py-4">No history.</p>
         ) : (
           printHistory.map((file) => (
-            <div key={file.id} className="border rounded-xl p-4 bg-white">
-              <div className="flex items-start justify-between gap-3 mb-1">
-                <div className="min-w-0">
-                  <p className="font-medium truncate" title={file.name}>{file.name}</p>
-                  <p className="text-xs text-gray-500">ID: {file.id}</p>
+            <div key={file.id} className="border border-gray-200 rounded-xl p-4 bg-gray-50 hover:bg-white shadow-sm transition-colors">
+              <div className="flex items-start justify-between gap-3 mb-2">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-navi truncate pr-2" title={file.name}>{file.name}</p>
+                  <p className="text-xs text-gray-400">Ref: #{file.id}</p>
                 </div>
-                <span className={`text-xs font-semibold ${statusColors[file.status] || "text-gray-500"}`}>
+                <span className={`text-xs font-bold px-2 py-1 rounded-md bg-white border ${statusColors[file.status] || "text-gray-500 border-gray-200"}`}>
                   {file.status}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-sm text-gray-700">
-                <span>Pages: {file.pages}</span>
-                <span>Tokens: {file.tokens}</span>
+              
+              <div className="grid grid-cols-2 gap-4 border-t border-gray-200 pt-2 mt-1">
+                  <div>
+                      <p className="text-xs text-gray-400">Pages</p>
+                      <p className="text-sm font-medium text-gray-700">{file.pages}</p>
+                  </div>
+                  <div className="text-right">
+                      <p className="text-xs text-gray-400">Cost</p>
+                      <p className="text-sm font-medium text-green-600">{file.tokens} tkns</p>
+                  </div>
               </div>
             </div>
           ))

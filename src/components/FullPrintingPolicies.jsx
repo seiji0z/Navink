@@ -2,117 +2,146 @@ import React from "react";
 
 function FullPrintingPolicies() {
   return (
-    <div className="bg-white p-8 rounded-2xl shadow text-gray-800 space-y-6">
-      <h1 className="text-2xl font-bold text-[#1F6D8B]">
-        Computer Laboratories Printing Policies 
-      </h1>
+    <div className="w-full max-w-10xl mx-auto bg-white p-6 sm:p-10 rounded-3xl mb-10">
+      
+      {/* Header */}
+      <div className="mb-8 pb-4">
+          <h1 className="text-2xl sm:text-3xl font-bold text-navi mb-2">Navink Guidelines</h1>
+          <p className="text-gray-500 text-sm sm:text-base">Please review the following rules regarding the university printing services.</p>
+      </div>
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-[#1F6D8B]">
-          1. General Guidelines
-        </h2>
-        <p>
-          Printing services are available in the <b>Knowledge Center (BYOD) Laboratory </b> 
-          and the <b>Custodian’s Office (D521)</b> for <b>academic purposes only</b>.
-        </p>
-        <p>
-          The printing process is now managed through the <b>Online Print Management System</b>, 
-          where students can submit, track, and confirm their print jobs. Paper for printing must be 
-          provided by the student upon pickup.
-        </p>
-      </section>
+      <div className="space-y-8 text-sm sm:text-base text-gray-700 leading-relaxed">
+        
+        {/* Section 1 */}
+        <section>
+          <h2 className="text-lg sm:text-xl font-bold text-[#1F6D8B] mb-3 flex items-center">
+            <span className="bg-sky-100 text-[#1F6D8B] w-8 h-8 rounded-full flex items-center justify-center mr-3 text-sm shrink-0">1</span>
+            General Guidelines
+          </h2>
+          <div className="pl-11 space-y-3">
+            <p>
+              Printing services are available in the <b>Knowledge Center (BYOD) Laboratory</b> 
+              and the <b>Custodian’s Office (D521)</b> for <span className="text-red-500 font-medium">academic purposes only</span>.
+            </p>
+            <p>
+              The printing process is managed through the <b>Online Print Management System</b>. 
+              Students must provide their own paper upon pickup.
+            </p>
+          </div>
+        </section>
 
-      <section className="space-y-2">
-        <h2 className="text-lg font-semibold text-[#1F6D8B]">
-          2. Fair Use Policy and Token Quotas
-        </h2>
-        <ul className="list-disc list-inside space-y-1">
-          <li>Each student is allocated <b>500 tokens per semester</b>.</li>
-          <li>Tokens are <b>non-transferable</b> and <b>reset each semester</b>.</li>
-          <li>Unused tokens do not carry over to the next term.</li>
-        </ul>
-      </section>
-
-      <section className="space-y-2">
-        <h2 className="text-lg font-semibold text-[#1F6D8B]">
-          3. Print Values
-        </h2>
-        <ul className="list-disc list-inside space-y-1">
-          <li>
-            <b>PRINTING COSTS:</b>
-            <ul className="list-[circle] list-inside ml-6 mt-1 space-y-1">
-              <li>Black and white, any size: 1 token per page</li>
-              <li>Color, any size: 10 tokens per page</li>
-              <li>Black and white (image print): 10 tokens per page</li>
-              <li>Color, any size (image print): 15 tokens per page</li>
+        {/* Section 2 */}
+        <section>
+          <h2 className="text-lg sm:text-xl font-bold text-[#1F6D8B] mb-3 flex items-center">
+            <span className="bg-sky-100 text-[#1F6D8B] w-8 h-8 rounded-full flex items-center justify-center mr-3 text-sm shrink-0">2</span>
+            Tokens & Quotas
+          </h2>
+          <div className="pl-11">
+            <ul className="list-disc space-y-2 marker:text-gray-400">
+              <li>Each student is allocated <b className="text-green-600">500 tokens per semester</b>.</li>
+              <li>Tokens are <b>non-transferable</b> and <b>reset each semester</b>.</li>
+              <li>Unused tokens do not carry over.</li>
             </ul>
-          </li>
-        </ul>
-        <p className="text-sm text-gray-600 italic">
-          *Image prints are defined as pages where 60% or more of the layout is occupied by an image or images.
+          </div>
+        </section>
+
+        {/* Section 3 */}
+        <section>
+          <h2 className="text-lg sm:text-xl font-bold text-[#1F6D8B] mb-3 flex items-center">
+            <span className="bg-sky-100 text-[#1F6D8B] w-8 h-8 rounded-full flex items-center justify-center mr-3 text-sm shrink-0">3</span>
+            Printing Costs
+          </h2>
+          <div className="pl-11">
+            <div className="bg-gray-50 rounded-xl p-4 border border-gray-200">
+                <ul className="space-y-2">
+                  <li className="flex justify-between items-center border-b border-gray-200 pb-2 last:border-0 last:pb-0">
+                      <span>Black & White (Text)</span>
+                      <span className="font-bold text-navi">1 Token / page</span>
+                  </li>
+                  <li className="flex justify-between items-center border-b border-gray-200 pb-2 last:border-0 last:pb-0">
+                      <span>Color (Text/Mixed)</span>
+                      <span className="font-bold text-navi">10 Tokens / page</span>
+                  </li>
+                  <li className="flex justify-between items-center border-b border-gray-200 pb-2 last:border-0 last:pb-0">
+                      <span>Black & White (Image*)</span>
+                      <span className="font-bold text-navi">10 Tokens / page</span>
+                  </li>
+                  <li className="flex justify-between items-center border-b border-gray-200 pb-2 last:border-0 last:pb-0">
+                      <span>Color (Image*)</span>
+                      <span className="font-bold text-navi">15 Tokens / page</span>
+                  </li>
+                </ul>
+            </div>
+            <p className="text-xs text-gray-500 mt-2 italic">
+              *Image prints are defined as pages where 60% or more of the layout is occupied by ink/images.
+            </p>
+          </div>
+        </section>
+
+        {/* Section 4 */}
+        <section>
+          <h2 className="text-lg sm:text-xl font-bold text-[#1F6D8B] mb-3 flex items-center">
+            <span className="bg-sky-100 text-[#1F6D8B] w-8 h-8 rounded-full flex items-center justify-center mr-3 text-sm shrink-0">4</span>
+            Process
+          </h2>
+          <div className="pl-11">
+             <ol className="relative border-l border-gray-200 ml-2">                  
+                <li className="mb-6 ml-6">
+                    <span className="absolute flex items-center justify-center w-6 h-6 bg-sky-100 rounded-full -left-3 ring-4 ring-white">
+                        <div className="w-2 h-2 bg-[#1F6D8B] rounded-full"></div>
+                    </span>
+                    <h3 className="font-semibold text-gray-900 mb-1">Upload & Schedule</h3>
+                    <p className="text-sm text-gray-500">Upload file, select options (size, color), and schedule pickup.</p>
+                </li>
+                <li className="mb-6 ml-6">
+                    <span className="absolute flex items-center justify-center w-6 h-6 bg-sky-100 rounded-full -left-3 ring-4 ring-white">
+                        <div className="w-2 h-2 bg-[#1F6D8B] rounded-full"></div>
+                    </span>
+                    <h3 className="font-semibold text-gray-900 mb-1">Approval</h3>
+                    <p className="text-sm text-gray-500">Administrator reviews. Tokens are deducted upon approval.</p>
+                </li>
+                <li className="mb-6 ml-6">
+                    <span className="absolute flex items-center justify-center w-6 h-6 bg-sky-100 rounded-full -left-3 ring-4 ring-white">
+                         <div className="w-2 h-2 bg-[#1F6D8B] rounded-full"></div>
+                    </span>
+                    <h3 className="font-semibold text-gray-900 mb-1">Printing</h3>
+                    <p className="text-sm text-gray-500">Custodians print the document.</p>
+                </li>
+                <li className="ml-6">
+                    <span className="absolute flex items-center justify-center w-6 h-6 bg-green-100 rounded-full -left-3 ring-4 ring-white">
+                         <div className="w-2 h-2 bg-green-600 rounded-full"></div>
+                    </span>
+                    <h3 className="font-semibold text-gray-900 mb-1">Pickup</h3>
+                    <p className="text-sm text-gray-500">Bring replacement paper to collect your document.</p>
+                </li>
+            </ol>
+          </div>
+        </section>
+
+        {/* Section 5 */}
+        <section>
+          <h2 className="text-lg sm:text-xl font-bold text-[#1F6D8B] mb-3 flex items-center">
+            <span className="bg-sky-100 text-[#1F6D8B] w-8 h-8 rounded-full flex items-center justify-center mr-3 text-sm shrink-0">5</span>
+            Honor Code
+          </h2>
+          <div className="pl-11">
+            <div className="bg-red-50 border-l-4 border-red-400 p-4 rounded-r-lg">
+                <p className="text-red-800 font-medium">Warning</p>
+                <p className="text-red-700 mt-1">
+                    <b>Dishonesty</b> (tampering with files, duplicate submissions) will result in 
+                    revocation of tokens and disciplinary action.
+                </p>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <div className="mt-10 pt-6 border-t text-center">
+        <p className="text-gray-400 text-xs italic">
+          RA 10173 (Data Privacy Act) Compliant
         </p>
-      </section>
-
-      <section className="space-y-2">
-        <h2 className="text-lg font-semibold text-[#1F6D8B]">
-          4. Monitoring and Token Management
-        </h2>
-        <p>
-          Print quotas and usage are automatically tracked within the system. Each print request 
-          deducts the corresponding number of tokens once it has been approved by the custodian or administrator.
-          Token balances and print histories are visible in the student dashboard.
-        </p>
-      </section>
-
-      <section className="space-y-2">
-        <h2 className="text-lg font-semibold text-[#1F6D8B]">
-          5. Printing Process
-        </h2>
-        <ul className="list-decimal list-inside space-y-1 ml-3">
-          <li>User uploads the file to be printed.</li>
-          <li>User selects paper size, printer, and color options.</li>
-          <li>User schedules a print time within the available slots (or choose to print immediately).</li>
-          <li>User confirms the print job summary and submits for approval.</li>
-          <li>Administrator reviews and approves/declines the print job.</li>
-          <li>Approved jobs are printed by the custodian or intern.</li>
-          <li>Interns or custodians mark the job as <b>Ready for Pickup</b> once complete.</li>
-          <li>User receives a notification to collect the print job and bring replacement paper.</li>
-          <li>User confirms pickup upon receipt of the printed material.</li>
-        </ul>
-      </section>
-
-      <section className="space-y-2">
-        <h2 className="text-lg font-semibold text-[#1F6D8B]">
-          6. Guidelines and Honor Code
-        </h2>
-        <ul className="list-disc list-inside space-y-1">
-          <li>Only <b>school-related print jobs</b> will be approved.</li>
-          <li>DIY basis is still observed; students manage their own file submissions digitally.</li>
-          <li>
-            <b>Dishonesty</b> (e.g., tampering with file content or resubmitting duplicate jobs) will result in 
-            the <b>revocation of print tokens</b> and possible disciplinary action.
-          </li>
-          <li>Students are reminded to <b>bring their own paper</b> when picking up their print jobs.</li>
-        </ul>
-      </section>
-
-      <section className="space-y-2">
-        <h2 className="text-lg font-semibold text-[#1F6D8B]">
-          7. System Features and Compliance
-        </h2>
-        <ul className="list-disc list-inside space-y-1">
-          <li>Secure login using school email or Google account integration.</li>
-          <li>Real-time tracking of print status and queue updates.</li>
-          <li>Token balance and history displayed on the user dashboard.</li>
-          <li>Automated notifications for approvals, completions, and issues.</li>
-          <li>System complies with the <b>Data Privacy Act (RA 10173)</b>.</li>
-        </ul>
-      </section>
-
-      <p className="text-gray-600 text-sm italic">
-        These policies ensure fair, transparent, and efficient use of university printing resources while 
-        maintaining academic integrity and operational accountability.
-      </p>
+      </div>
     </div>
   );
 }

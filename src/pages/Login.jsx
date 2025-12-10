@@ -155,10 +155,11 @@ function Login() {
   };
 
   return (
-    <div className="fade-in flex min-h-screen items-center justify-center bg-gradient-to-b from-sky-200 to-rose-100">
-      <div className="flex w-full max-w-3xl rounded-2xl bg-white border border-gray-200 shadow-md overflow-hidden">
-        {/* Left side - Login form */}
-        <div className="flex flex-col w-1/2 px-10 py-12">
+    <div className="fade-in flex min-h-screen items-center justify-center bg-gradient-to-b from-sky-200 to-rose-100 p-4 sm:p-0">
+      <div className="flex flex-col-reverse md:flex-row w-full max-w-3xl rounded-2xl bg-white border border-gray-200 shadow-md overflow-hidden">
+        
+        {/* Left side (Bottom on mobile) - Login form */}
+        <div className="flex flex-col w-full md:w-1/2 px-6 py-8 md:px-10 md:py-12">
           <h2
             className="text-xl font-semibold text-gray-800 mb-1 text-center"
             style={{ fontFamily: "Poppins, sans-serif" }}
@@ -245,16 +246,15 @@ function Login() {
           </button>
         </div>
 
-        {/* Right side - Logo and name */}
-        <div className="hidden md:flex flex-col items-center justify-center w-1/2 bg-gradient-to-b from-sky-50 to-white">
-          {/* Make logo navigate to Admin Dashboard */}
+        {/* Right side (Top on mobile) - Logo and name */}
+        <div className="flex flex-col items-center justify-center w-full md:w-1/2 bg-gradient-to-b from-sky-50 to-white py-8 md:py-0">
           <img
             src={logo}
             alt="Navink Logo"
-            className="w-64 mb-3"
+            className="w-32 md:w-64 mb-3"
           />
           <h1
-            className="text-5xl font-semibold pb-7 select-none"
+            className="text-4xl md:text-5xl font-semibold pb-2 md:pb-7 select-none"
             style={{ fontFamily: "Urbanist-Bold, sans-serif" }}
           >
             Nav<span className="text-sky-700">ink</span>

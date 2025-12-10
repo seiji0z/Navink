@@ -2,7 +2,7 @@ import React from "react";
 
 const Stepper = ({ steps, currentStep }) => {
   return (
-    <div className="flex justify-between max-w-3xl md:max-w-4xl lg:max-w-5xl mx-auto relative px-2 sm:px-4">
+    <div className="mt-10 sm:mt-2 flex justify-between max-w-3xl md:max-w-4xl lg:max-w-5xl mx-auto relative px-2 sm:px-4">
       {steps.map((label, index) => {
         const stepNum = index + 1;
         const isActive = stepNum <= currentStep;

@@ -3,7 +3,7 @@ import Sidebar from "../components/Sidebar";
 import Stepper from "../components/Stepper";
 import StepUploadPreview from "../components/steps/StepUploadPreview";
 import StepConfigurePrint from "../components/steps/StepConfigurePrint";
-import StepChoosePrinter from "../components/steps/StepChoosePrinter";   // ← ADD THIS LINE
+import StepChoosePrinter from "../components/steps/StepChoosePrinter";  
 import StepReviewConfirm from "../components/steps/StepReviewConfirm";
 import StepAgreementConfirm from "../components/steps/StepAgreementConfirm";
 import { supabase } from "../supabaseClient";
@@ -117,17 +117,19 @@ export default function PrintFiles() {
 
       <button
         onClick={() => setMobileOpen(!mobileOpen)}
-        className="md:hidden fixed top-4 left-4 z-50 bg-white p-2 rounded-lg shadow-lg"
-      >
+        className={`
+          md:hidden fixed top-4 left-4 z-40 bg-white p-2 rounded-lg shadow-lg
+          ${mobileOpen ? "hidden" : ""} 
+        `}      >
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
         </svg>
       </button>
 
       <main className="flex-1 h-screen overflow-y-auto p-4 sm:p-6 lg:p-8 flex flex-col">
-        <h2 className="text-2xl sm:text-3xl font-semibold text-navi mb-6">Print Files</h2>
+        <h2 className="hidden sm:block text-2xl sm:text-3xl font-semibold text-navi mb-6">Print Files</h2>
         <div className="flex flex-col gap-6">
-          <div className="my-6">
+          <div className="my-2 sm:my-6">
             <Stepper steps={steps} currentStep={currentStep} />
           </div>
           <div className="mt-4">{renderStep()}</div>
