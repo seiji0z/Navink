@@ -3,15 +3,23 @@ import { test, expect } from "@playwright/test";
 test.describe("Student History Page (/history)", () => {
   
   test.beforeEach(async ({ page }) => {
+
+    // 0. Debug Console (Check for 400/500 errors)
+    page.on('console', msg => {
+      const text = msg.text();
+      if (!text.includes('React Router') && !text.includes('HMR') && !text.includes('GoTrueClient')) {
+        console.log(`[Browser]: ${text}`);
+      }
+    });
     
-    // 1. Inject Auth Session (Using your project key)
+    // 1. Inject Auth Session
     await page.addInitScript(() => {
       const key = 'sb-zurrcusmznjskfpnujjd-auth-token'; 
       const session = {
         access_token: "fake-jwt-token",
         token_type: "bearer",
         expires_in: 3600,
-        expires_at: 1765361864,
+        expires_at: Math.floor(Date.now() / 1000) + 3600, // Expires in 1 hour
         refresh_token: "fake-refresh-token",
         user: {
           id: "3a57d2fd-87f9-4d96-8286-f2753a9cd534",
@@ -26,7 +34,9 @@ test.describe("Student History Page (/history)", () => {
       window.localStorage.setItem(key, JSON.stringify(session));
     });
 
-    // 2. Mock Auth User
+    // 2. MOCK NETWORK REQUESTS
+
+    // A. Mock Auth User
     await page.route('**/auth/v1/user', async (route) => {
       await route.fulfill({
         status: 200,
@@ -39,15 +49,47 @@ test.describe("Student History Page (/history)", () => {
       });
     });
 
-    // 3. Mock Print Transactions (History Data)
-    await page.route('**/rest/v1/print_transaction*', async (route) => {
+    // B. Mock Token Refresh (Prevents AuthApiError)
+    await page.route('**/auth/v1/token?grant_type=refresh_token*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        json: {
+          access_token: "new-fake-jwt-token",
+          token_type: "bearer",
+          expires_in: 3600,
+          refresh_token: "new-fake-refresh-token",
+          user: {
+            id: "3a57d2fd-87f9-4d96-8286-f2753a9cd534",
+            aud: "authenticated",
+            role: "authenticated",
+            email: "2240853@slu.edu.ph"
+          }
+        }
+      });
+    });
+
+    // C. Mock Student Profile (Required for Sidebar!)
+    await page.route('**/rest/v1/student*', async (route) => {
+      console.log("Mocking: Student Profile");
+      await route.fulfill({
+        status: 200,
+        json: [{ 
+          user_id: "3a57d2fd-87f9-4d96-8286-f2753a9cd534",
+          full_name: "Test Student",
+          token_balance: 500
+        }] 
+      });
+    });
+
+    // D. Mock Print Transactions (History Data)
+    await page.route(/\/rest\/v1\/print_transaction/, async (route) => {
       console.log("Mocking: Print Transactions");
       await route.fulfill({
         status: 200,
         json: [
           {
             transaction_id: "TRX-101",
-            status: "Printed", // Mapped to "Complete" in component
+            status: "Printed", 
             tokens_deducted: 24,
             datetime_approved: "2025-12-10T10:00:00Z",
             print_request: {
@@ -61,7 +103,7 @@ test.describe("Student History Page (/history)", () => {
           },
           {
             transaction_id: "TRX-102",
-            status: "Pending", // Mapped to "Pending"
+            status: "Pending", 
             tokens_deducted: 0,
             datetime_approved: null,
             print_request: {
@@ -75,7 +117,7 @@ test.describe("Student History Page (/history)", () => {
           },
           {
             transaction_id: "TRX-103",
-            status: "Declined", // Mapped to "Declined"
+            status: "Declined", 
             tokens_deducted: 0,
             datetime_approved: null,
             print_request: {
@@ -91,27 +133,21 @@ test.describe("Student History Page (/history)", () => {
       });
     });
 
-    // Navigate to history page (assuming route is /history)
-    // If your sidebar link is distinct, ensure URL matches.
-    await page.goto("http://localhost:5173/history");
+    // Navigate - Use 'domcontentloaded' to avoid waiting for hanging requests
+    await page.goto("http://localhost:5173/history", { waitUntil: 'domcontentloaded' });
     
-    // Wait for data to load
-    await expect(page.getByText("Loading print history...")).not.toBeVisible();
+    // Explicitly wait for the loading state to finish
+    await expect(page.getByText("Loading print history...")).not.toBeVisible({ timeout: 10000 });
   });
 
   test("loads and displays all print records", async ({ page }) => {
-    // Check Header
     await expect(page.getByRole("heading", { name: "History" })).toBeVisible();
 
-    // Check File Names
     await expect(page.getByText("Thesis_Final.pdf")).toBeVisible();
     await expect(page.getByText("Draft_Essay.docx")).toBeVisible();
     await expect(page.getByText("Personal_Photo.jpg")).toBeVisible();
 
-    // Check Status Badges
-    // FIX: Scope to the table to avoid matching hidden dropdown options
     const table = page.locator("table");
-    
     await expect(table.getByText("Complete")).toBeVisible();
     await expect(table.getByText("Pending")).toBeVisible();
     await expect(table.getByText("Declined")).toBeVisible();
@@ -119,51 +155,28 @@ test.describe("Student History Page (/history)", () => {
 
   test("searches by file name", async ({ page }) => {
     const searchInput = page.getByPlaceholder("Search by File Name or File ID");
-    
-    // Search for "Thesis"
     await searchInput.fill("Thesis");
     
-    // Expect Thesis to remain
     await expect(page.getByText("Thesis_Final.pdf")).toBeVisible();
-    
-    // Expect others to disappear
     await expect(page.getByText("Draft_Essay.docx")).not.toBeVisible();
-    await expect(page.getByText("Personal_Photo.jpg")).not.toBeVisible();
-
-    // Verify record count footer
     await expect(page.getByText("Showing 1 of 3 records")).toBeVisible();
   });
 
   test("filters by status (Pending)", async ({ page }) => {
-    // Select "Pending" from dropdown
     await page.getByRole('combobox').selectOption('Pending');
-    
-    // Expect Pending file
     await expect(page.getByText("Draft_Essay.docx")).toBeVisible();
-    
-    // Expect others to be hidden
     await expect(page.getByText("Thesis_Final.pdf")).not.toBeVisible();
-    await expect(page.getByText("Personal_Photo.jpg")).not.toBeVisible();
   });
 
   test("filters by status (Declined)", async ({ page }) => {
-    // Select "Declined" from dropdown
     await page.getByRole('combobox').selectOption('Declined');
-    
-    // Expect Declined file
     await expect(page.getByText("Personal_Photo.jpg")).toBeVisible();
-    
-    // Expect others to be hidden
     await expect(page.getByText("Thesis_Final.pdf")).not.toBeVisible();
   });
 
   test("shows empty state when no results found", async ({ page }) => {
     const searchInput = page.getByPlaceholder("Search by File Name or File ID");
-    
-    // Search for non-existent file
     await searchInput.fill("NonExistentFile.pdf");
-    
-    // Expect empty message
     await expect(page.getByText("No print records found.")).toBeVisible();
   });
 

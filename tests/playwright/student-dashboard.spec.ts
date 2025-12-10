@@ -4,22 +4,23 @@ test.describe("Student Dashboard (/home)", () => {
   
   test.beforeEach(async ({ page }) => {
 
-    // --- 0. DEBUGGING ---
+    // 0. Debug Console
     page.on('console', msg => {
       const text = msg.text();
+      // Filter out noise
       if (!text.includes('React Router') && !text.includes('HMR') && !text.includes('GoTrueClient')) {
         console.log(`[Browser]: ${text}`);
       }
     });
 
-    // --- 1. INJECT AUTH SESSION ---
+    // 1. INJECT AUTH SESSION
     await page.addInitScript(() => {
       const key = 'sb-zurrcusmznjskfpnujjd-auth-token'; 
       const session = {
         access_token: "fake-jwt-token",
         token_type: "bearer",
         expires_in: 3600,
-        expires_at: 1765361864,
+        expires_at: Math.floor(Date.now() / 1000) + 3600, // Valid for 1 hr
         refresh_token: "fake-refresh-token",
         user: {
           id: "3a57d2fd-87f9-4d96-8286-f2753a9cd534",
@@ -34,7 +35,7 @@ test.describe("Student Dashboard (/home)", () => {
       window.localStorage.setItem(key, JSON.stringify(session));
     });
 
-    // --- 2. MOCK NETWORK REQUESTS ---
+    // 2. MOCK NETWORK REQUESTS
 
     // A. Mock Auth User
     await page.route('**/auth/v1/user', async (route) => {
@@ -49,18 +50,37 @@ test.describe("Student Dashboard (/home)", () => {
       });
     });
 
-    // B. Mock Student Balance
-    // FIX: Return a single OBJECT, not an array. 
-    // The component calls .single(), so it expects { token_balance: ... }
+    // B. Mock Token Refresh (CRITICAL FIX)
+    // This stops the "Refresh token is not valid" error that was logging the user out
+    await page.route('**/auth/v1/token?grant_type=refresh_token*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        json: {
+          access_token: "new-fake-jwt-token",
+          token_type: "bearer",
+          expires_in: 3600,
+          refresh_token: "new-fake-refresh-token",
+          user: {
+            id: "3a57d2fd-87f9-4d96-8286-f2753a9cd534",
+            aud: "authenticated",
+            role: "authenticated",
+            email: "2240853@slu.edu.ph"
+          }
+        }
+      });
+    });
+
+    // C. Mock Student Balance
+    // Return Object { token_balance: ... }
     await page.route('**/rest/v1/student*', async (route) => {
       console.log("Mocking: Student Balance");
       await route.fulfill({
         status: 200,
-        json: { token_balance: 382 } // <--- Changed from [{...}] to {...}
+        json: { token_balance: 382 } 
       });
     });
 
-    // C. Mock Print Requests (Queues & History)
+    // D. Mock Print Requests (Queues & History)
     await page.route('**/rest/v1/print_request*', async (route) => {
       const url = route.request().url();
       
@@ -127,7 +147,7 @@ test.describe("Student Dashboard (/home)", () => {
       });
     });
 
-    // D. Mock Notifications
+    // E. Mock Notifications
     await page.route('**/rest/v1/print_transaction*', async (route) => {
       console.log("Mocking: Notifications");
       await route.fulfill({
@@ -156,8 +176,7 @@ test.describe("Student Dashboard (/home)", () => {
     });
 
     await page.goto("http://localhost:5173/home");
-    
-    // Wait for the token loading text to disappear
+    // Ensure loading finishes and auth worked
     await expect(page.getByText("Loading token balance...")).not.toBeVisible({ timeout: 10000 });
   });
 
@@ -176,10 +195,9 @@ test.describe("Student Dashboard (/home)", () => {
     // Check header
     await expect(historyCard.getByText("3", { exact: true })).toBeVisible();
     
-    // FIX: Target 'td' (table cell) explicitly to avoid finding the file name in the notification card
-    // or the hidden mobile view
-    await expect(historyCard.locator('td', { hasText: "Thesis_Chapter1.pdf" })).toBeVisible();
-    await expect(historyCard.locator('td', { hasText: "Lab_Report_Color.pdf" })).toBeVisible();
+    // Check for a specific file using a selector that won't confuse it with other cards
+    await expect(historyCard.getByText("Thesis_Chapter1.pdf").first()).toBeVisible();
+    await expect(historyCard.getByText("Lab_Report_Color.pdf").first()).toBeVisible();
   });
 
   test("current queues shows printing and waiting jobs", async ({ page }) => {
