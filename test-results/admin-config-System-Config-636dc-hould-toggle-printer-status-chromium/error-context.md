@@ -1,0 +1,102 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e3]:
+  - complementary [ref=e5]:
+    - generic [ref=e6]:
+      - generic [ref=e7]:
+        - img "Logo" [ref=e8]
+        - generic [ref=e9]:
+          - heading "Navink" [level=1] [ref=e10]
+          - paragraph [ref=e11]: Administrator
+      - navigation [ref=e12]:
+        - list [ref=e13]:
+          - listitem [ref=e14] [cursor=pointer]:
+            - img "Dashboard" [ref=e15]
+            - text: Dashboard
+          - listitem [ref=e16] [cursor=pointer]:
+            - img "Print Requests" [ref=e17]
+            - text: Print Requests
+          - listitem [ref=e18] [cursor=pointer]:
+            - img "Print Queue" [ref=e19]
+            - text: Print Queue
+          - listitem [ref=e20] [cursor=pointer]:
+            - img "Usage" [ref=e21]
+            - text: Usage & Activity
+          - listitem [ref=e22] [cursor=pointer]:
+            - img "System Config" [ref=e23]
+            - text: System Configuration
+    - generic [ref=e25] [cursor=pointer]:
+      - img "Admin Profile" [ref=e27]
+      - generic [ref=e28]:
+        - paragraph [ref=e29]: Loading...
+        - paragraph [ref=e30]: admin@system.com
+    - button "<" [ref=e31] [cursor=pointer]
+  - main [ref=e32]:
+    - heading "System Configuration" [level=1] [ref=e33]
+    - generic [ref=e35]:
+      - heading "Print Details" [level=2] [ref=e36]
+      - generic [ref=e37]:
+        - generic [ref=e38]:
+          - generic [ref=e39]: Default Paper Size
+          - combobox [ref=e40]:
+            - option "A4" [selected]
+            - option "Letter"
+            - option "Legal"
+        - generic [ref=e41]:
+          - generic [ref=e42]: Default Copies
+          - spinbutton [ref=e43]: "1"
+        - generic [ref=e44]:
+          - generic [ref=e45]: Default Duplex Printing
+          - generic [ref=e47] [cursor=pointer]:
+            - checkbox "Enabled" [checked] [ref=e48]
+            - generic [ref=e50]: Enabled
+        - generic [ref=e51]:
+          - generic [ref=e52]: Default Color Mode
+          - generic [ref=e53]:
+            - generic [ref=e54]:
+              - radio "Black & White" [checked] [ref=e55]
+              - generic [ref=e56]: Black & White
+            - generic [ref=e57]:
+              - radio "Color" [ref=e58]
+              - generic [ref=e59]: Color
+      - generic [ref=e60]:
+        - button "Cancel" [ref=e61] [cursor=pointer]
+        - button "Save Defaults" [ref=e62] [cursor=pointer]
+    - generic [ref=e64]:
+      - button "Printer Management Toggle" [ref=e65] [cursor=pointer]:
+        - heading "Printer Management" [level=2] [ref=e66]
+        - img "Toggle" [ref=e67]
+      - generic [ref=e68]:
+        - button "+ Add New Printer" [ref=e69] [cursor=pointer]
+        - generic [ref=e70]:
+          - generic [ref=e71]:
+            - generic [ref=e72]:
+              - heading "Library HP" [level=3] [ref=e73]
+              - paragraph [ref=e74]: Main Library
+              - generic [ref=e75]:
+                - generic [ref=e76]:
+                  - text: "Ink:"
+                  - strong [ref=e77]: 80%
+                - generic [ref=e78]: "• Updated: Invalid Date"
+            - generic [ref=e79]:
+              - button "Online" [active] [ref=e80] [cursor=pointer]
+              - button "Edit" [ref=e81] [cursor=pointer]
+              - button "Delete" [ref=e82] [cursor=pointer]
+          - generic [ref=e83]:
+            - generic [ref=e84]:
+              - heading "Office Canon" [level=3] [ref=e85]
+              - paragraph [ref=e86]: Admin Office
+              - generic [ref=e87]:
+                - generic [ref=e88]:
+                  - text: "Ink:"
+                  - strong [ref=e89]: 15%
+                - generic [ref=e90]: "• Updated: Invalid Date"
+            - generic [ref=e91]:
+              - button "Offline" [ref=e92] [cursor=pointer]
+              - button "Edit" [ref=e93] [cursor=pointer]
+              - button "Delete" [ref=e94] [cursor=pointer]
+    - generic [ref=e96]:
+      - heading "Recent Audit Log" [level=2] [ref=e97]
+      - paragraph [ref=e98]: No activity recorded yet.
+```
