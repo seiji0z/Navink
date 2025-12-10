@@ -20,7 +20,7 @@ function FullPrintingPolicies() {
           </h2>
           <div className="pl-11 space-y-3">
             <p>
-              Printing services are available in the <b>Knowledge Center (BYOD) Laboratory</b> 
+              Printing services are available in the <b>Knowledge Center (BYOD) Laboratory </b> 
               and the <b>Custodian’s Office (D521)</b> for <span className="text-red-500 font-medium">academic purposes only</span>.
             </p>
             <p>

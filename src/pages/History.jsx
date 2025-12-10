@@ -2,9 +2,7 @@ import React, { useState, useEffect } from "react";
 import Sidebar from "../components/Sidebar";
 import { supabase } from "../supabaseClient";
 
-// Assets
 import searchIcon from "../assets/icons/search-icon.png";
-import calendarIcon from "../assets/icons/calendar-icon.png";
 import pendingIcon from "../assets/icons/pending-icon.png";
 import completeIcon from "../assets/icons/complete-icon.png";
 import errorIcon from "../assets/icons/declined-icon.png"; 
@@ -12,6 +10,8 @@ import errorIcon from "../assets/icons/declined-icon.png";
 function HistoryPage() {
   const [isOpen, setIsOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false); 
+  
+  const [filterDate, setFilterDate] = useState("");
   
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("All");
@@ -50,17 +50,24 @@ function HistoryPage() {
 
         const studentHistory = data
           .filter((item) => item.print_request?.student_id === user.id)
-          .map((item, index) => ({
-            id: item.transaction_id || `TRX-${index + 1}`,
-            name: item.print_request?.file_name || "Untitled",
-            date: new Date(item.print_request?.datetime_requested).toLocaleString(),
-            status: 
-              ["Collected", "Printed"].includes(item.status) ? "Complete" :
-              ["Approved", "Pending"].includes(item.status) ? "Pending" : 
-              item.status,
-            pages: item.print_request?.num_pages || 0,
-            token: item.tokens_deducted || 0,
-          }));
+          .map((item, index) => {
+            const txDate = new Date(item.print_request?.datetime_requested);
+            
+            return {
+              id: item.transaction_id || `TRX-${index + 1}`,
+              name: item.print_request?.file_name || "Untitled",
+              // Store rawDate for filtering logic
+              rawDate: txDate,
+              // Store formatted string for display
+              date: txDate.toLocaleString(),
+              status: 
+                ["Collected", "Printed"].includes(item.status) ? "Complete" :
+                ["Approved", "Pending"].includes(item.status) ? "Pending" : 
+                item.status,
+              pages: item.print_request?.num_pages || 0,
+              token: item.tokens_deducted || 0,
+            };
+          });
 
         setFiles(studentHistory);
       } catch (err) {
@@ -73,12 +80,26 @@ function HistoryPage() {
     fetchHistory();
   }, []);
 
-  // Filtering logic
   const filteredFiles = files.filter(
-    (file) =>
-      (file.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        String(file.id).toLowerCase().includes(searchTerm.toLowerCase())) &&
-      (filterStatus === "All" || file.status === filterStatus)
+    (file) => {
+      // Search Logic
+      const matchesSearch = 
+        file.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        String(file.id).toLowerCase().includes(searchTerm.toLowerCase());
+
+      // Status Logic
+      const matchesStatus = filterStatus === "All" || file.status === filterStatus;
+
+      // Date Logic
+      let matchesDate = true;
+      if (filterDate) {
+        // Convert the file's raw date to YYYY-MM-DD string to compare with input
+        const fileDateStr = file.rawDate.toLocaleDateString('en-CA');
+        matchesDate = fileDateStr === filterDate;
+      }
+
+      return matchesSearch && matchesStatus && matchesDate;
+    }
   );
 
   // Status Badge Helper
@@ -171,10 +192,24 @@ function HistoryPage() {
                 </button>
               </div>
 
-              {/* Calendar*/}
-              <button className="hidden sm:flex border border-gray-300 rounded-full p-2.5 text-gray-500 hover:bg-gray-50 items-center justify-center">
-                <img src={calendarIcon} alt="Calendar" className="w-5 h-5" />
-              </button>
+              {/* Date Filter*/}
+              <div className="relative flex items-center">
+                 <input 
+                    type="date"
+                    value={filterDate}
+                    onChange={(e) => setFilterDate(e.target.value)}
+                    className="border border-gray-300 rounded-xl sm:rounded-full px-4 py-2.5 text-sm text-gray-500 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-sky-200 cursor-pointer w-full sm:w-auto"
+                 />
+                 {filterDate && (
+                   <button 
+                    onClick={() => setFilterDate("")}
+                    className="absolute right-8 sm:right-3 text-gray-400 hover:text-red-500 font-bold"
+                    title="Clear Date"
+                   >
+                     &times;
+                   </button>
+                 )}
+              </div>
             </div>
 
             {/* Filter Dropdown */}
@@ -187,7 +222,6 @@ function HistoryPage() {
               <option value="Pending">Pending</option>
               <option value="Complete">Complete</option>
               <option value="Declined">Declined</option>
-              <option value="Cancelled">Cancelled</option>
             </select>
           </div>
 
@@ -232,37 +266,37 @@ function HistoryPage() {
              {filteredFiles.length > 0 ? (
                filteredFiles.map((file, index) => (
                  <div key={index} className="border border-gray-200 rounded-2xl p-4 bg-gray-50 flex flex-col gap-3 shadow-sm">
-                    {/* Card Header: Name & Status */}
-                    <div className="flex justify-between items-start gap-2">
-                        <div className="min-w-0">
-                            <p className="font-semibold text-navi truncate" title={file.name}>{file.name}</p>
-                            <p className="text-xs text-gray-400 mt-0.5">{file.date}</p>
-                        </div>
-                        <div className="shrink-0">
-                            {renderStatusBadge(file.status)}
-                        </div>
-                    </div>
+                   {/* Card Header: Name & Status */}
+                   <div className="flex justify-between items-start gap-2">
+                       <div className="min-w-0">
+                           <p className="font-semibold text-navi truncate" title={file.name}>{file.name}</p>
+                           <p className="text-xs text-gray-400 mt-0.5">{file.date}</p>
+                       </div>
+                       <div className="shrink-0">
+                           {renderStatusBadge(file.status)}
+                       </div>
+                   </div>
 
-                    {/* Card Body: Details Grid */}
-                    <div className="grid grid-cols-2 gap-2 border-t border-gray-200 pt-3 text-sm">
-                        <div>
-                            <p className="text-xs text-gray-400 uppercase tracking-wide">ID</p>
-                            <p className="font-mono text-gray-600 text-xs truncate" title={file.id}>{file.id}</p>
-                        </div>
-                        <div className="text-right">
-                             <p className="text-xs text-gray-400 uppercase tracking-wide">Cost</p>
-                             <p className="font-bold text-green-600">{file.token} Tokens</p>
-                        </div>
-                        <div className="mt-1">
-                             <p className="text-xs text-gray-400 uppercase tracking-wide">Pages</p>
-                             <p className="text-gray-700">{file.pages}</p>
-                        </div>
-                    </div>
+                   {/* Card Body: Details Grid */}
+                   <div className="grid grid-cols-2 gap-2 border-t border-gray-200 pt-3 text-sm">
+                       <div>
+                           <p className="text-xs text-gray-400 uppercase tracking-wide">ID</p>
+                           <p className="font-mono text-gray-600 text-xs truncate" title={file.id}>{file.id}</p>
+                       </div>
+                       <div className="text-right">
+                            <p className="text-xs text-gray-400 uppercase tracking-wide">Cost</p>
+                            <p className="font-bold text-green-600">{file.token} Tokens</p>
+                       </div>
+                       <div className="mt-1">
+                            <p className="text-xs text-gray-400 uppercase tracking-wide">Pages</p>
+                            <p className="text-gray-700">{file.pages}</p>
+                       </div>
+                   </div>
                  </div>
                ))
              ) : (
                <div className="text-center py-8 text-gray-400 italic bg-gray-50 rounded-2xl border border-dashed">
-                  No records found.
+                 No records found.
                </div>
              )}
           </div>
