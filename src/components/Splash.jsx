@@ -26,13 +26,13 @@ export default function Splash({ onFinish }) {
 
   return (
     <div
-      ref={splashRef} //variable to reference the whole div here
-      className="fixed inset-0 flex flex-col items-center justify-center bg-white z-50 animate-fadeOut"
+      ref={splashRef} 
+      className="fixed inset-0 flex flex-col items-center justify-center bg-white z-50 animate-fadeOut overflow-hidden"
     >
-      <div className="flex relative -translate-y-[2%]">
+      <div className="flex relative -translate-y-[5%] items-center justify-center">
         <SplitText
           text="Nav"
-          className="text-[18rem] font-bold text-center"
+          className="text-[6rem] sm:text-[10rem] md:text-[14rem] lg:text-[18rem] font-bold text-center leading-none"
           fontFamily="Urbanist-Bold, sans-serif"
           delay={100}
           duration={0.6}
@@ -43,7 +43,7 @@ export default function Splash({ onFinish }) {
         />
         <SplitText
           text="ink"
-          className="text-[18rem] font-bold text-center text-[#1F6D8B]"
+          className="text-[6rem] sm:text-[10rem] md:text-[14rem] lg:text-[18rem] font-bold text-center text-[#1F6D8B] leading-none"
           fontFamily="Urbanist-Bold, sans-serif"
           delay={200}
           duration={0.6}
