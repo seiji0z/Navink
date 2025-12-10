@@ -16,19 +16,8 @@ function Configuration() {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
         setCurrentStaffId(user.id);
-        setStaffEmail(user.email || "staff@system");
-
-        // Verify user is staff
-        const { data } = await supabase
-          .from("staff")
-          .select("user_id")
-          .eq("user_id", user.id)
-          .single();
-
-        if (!data) {
-          alert("Access denied. Staff only.");
-          window.location.href = "/";
-        }
+        setStaffEmail(user.email || "staff@system")
+    
       } else {
         window.location.href = "/login";
       }

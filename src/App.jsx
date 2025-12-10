@@ -5,6 +5,8 @@ import { supabase } from "./supabaseClient";
 import Splash from "./components/Splash";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
+
+import StudentRoute from "./components/StudentRoute";
 import Home from "./pages/Home";
 import HistoryPage from "./pages/History";
 import SmoothFollower from "./components/SmoothFollower";
@@ -12,6 +14,7 @@ import PrintFiles from "./pages/PrintFiles";
 import Policies from "./pages/Policies";
 import Profile from "./pages/Profile";
 
+import AdminRoute from "./admin/components/AdminRoute";
 import AdminHome from "./admin/pages/AdminHome";
 import PrintRequest from "./admin/pages/PrintRequest";
 import ReviewPrint from "./admin/pages/ReviewPrint";
@@ -59,18 +62,24 @@ function App() {
                 <Route path="/" element={initialRoute === '/' ? <Landing /> : <Navigate to={initialRoute} replace />} />
 
                 <Route path="/login" element={<Login />} />
-                <Route path="/home" element={<Home />} />
-                <Route path="/history" element={<HistoryPage />} />
-                <Route path="/print-files" element={<PrintFiles />} />
-                <Route path="/policies" element={<Policies />} />
-                <Route path="/profile" element={<Profile />} />
 
-                <Route path="/admin/home" element={<AdminHome />} />
-                <Route path="/admin/requests" element={<PrintRequest />} />
-                <Route path="/print-request/:id" element={<ReviewPrint />} />
-                <Route path="/admin/queue" element={<Queue />} />
-                <Route path="/admin/usage" element={<Usage />} />
-                <Route path="/admin/config" element={<Config />} />
+                <Route element={<StudentRoute />}>
+                    <Route path="/home" element={<Home />} />
+                    <Route path="/history" element={<HistoryPage />} />
+                    <Route path="/print-files" element={<PrintFiles />} />
+                    <Route path="/policies" element={<Policies />} />
+                    <Route path="/profile" element={<Profile />} />
+                </Route>
+
+                <Route element={<AdminRoute />}>
+                    <Route path="/admin/home" element={<AdminHome />} />
+                    <Route path="/admin/requests" element={<PrintRequest />} />
+                    <Route path="/print-request/:id" element={<ReviewPrint />} />
+                    <Route path="/admin/queue" element={<Queue />} />
+                    <Route path="/admin/usage" element={<Usage />} />
+                    <Route path="/admin/config" element={<Config />} />
+                </Route>
+
             </Routes>
         </BrowserRouter>
     );
