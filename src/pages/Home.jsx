@@ -49,7 +49,7 @@ function Home() {
             <PrintButton /> 
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 pb-20 sm:pb-6">
+        <div className="md:overflow-hidden grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 pb-20 sm:pb-6">
           <Tokens />
           <CurrentQueues />
           <Notifications />
