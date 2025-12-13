@@ -1,0 +1,17 @@
+# Selenium Test Artifacts
+tests/selenium/screenshots/
+tests/selenium/logs/
+*.log
+
+# Node modules (already in root .gitignore)
+node_modules/
+
+# Env files
+.env
+.env.local
+.env.*.local
+
+# Mocha test results
+test-results.json
+.nyc_output/
+coverage/

@@ -7,7 +7,12 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:selenium": "mocha tests/selenium/specs/dashboard-sanity.cjs tests/selenium/specs/print-requests.cjs tests/selenium/specs/storage-assets.cjs",
+    "test:selenium:headed": "HEADLESS=false mocha tests/selenium/specs/dashboard-sanity.cjs tests/selenium/specs/print-requests.cjs tests/selenium/specs/storage-assets.cjs",
+    "test:selenium:dashboard": "mocha tests/selenium/specs/dashboard-sanity.cjs",
+    "test:selenium:requests": "mocha tests/selenium/specs/print-requests.cjs",
+    "test:selenium:storage": "mocha tests/selenium/specs/storage-assets.cjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
@@ -26,19 +31,25 @@
     "sha.js": "^2.4.12"
   },
   "devDependencies": {
-    "@playwright/test": "^1.57.0",
-    "@types/node": "^24.10.1",
     "@eslint/js": "^9.36.0",
+    "@playwright/test": "^1.57.0",
     "@tailwindcss/forms": "^0.5.10",
+    "@types/node": "^24.10.1",
     "@types/react": "^19.1.16",
     "@types/react-dom": "^19.1.9",
     "@vitejs/plugin-react": "^5.0.4",
     "autoprefixer": "^10.4.21",
+    "chai": "^6.2.1",
+    "chromedriver": "^143.0.1",
+    "cors": "^2.8.5",
     "eslint": "^9.36.0",
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.22",
+    "express": "^5.2.1",
     "globals": "^16.4.0",
+    "mocha": "^11.7.5",
     "postcss": "^8.5.6",
+    "selenium-webdriver": "^4.39.0",
     "tailwindcss": "^3.4.18",
     "vite": "^7.1.7"
   }

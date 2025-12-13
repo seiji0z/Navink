@@ -1,0 +1,7 @@
+{
+  "require": ["./tests/selenium/hooks.cjs"],
+  "timeout": 90000,
+  "reporter": "spec",
+  "ui": "bdd",
+  "bail": false
+}
