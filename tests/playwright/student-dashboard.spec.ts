@@ -175,7 +175,7 @@ test.describe("Student Dashboard (/home)", () => {
       });
     });
 
-    await page.goto("http://127.0.0.1:5173/home");
+    await page.goto("/home");
     // Ensure loading finishes and auth worked
     await expect(page.getByText("Loading token balance...")).not.toBeVisible({ timeout: 10000 });
   });

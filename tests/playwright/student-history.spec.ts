@@ -134,7 +134,7 @@ test.describe("Student History Page (/history)", () => {
     });
 
     // Navigate - Use 'domcontentloaded' to avoid waiting for hanging requests
-    await page.goto("http://127.0.0.1:5173/history", { waitUntil: 'domcontentloaded' });
+    await page.goto("/history", { waitUntil: 'domcontentloaded' });
     
     // Explicitly wait for the loading state to finish
     await expect(page.getByText("Loading print history...")).not.toBeVisible({ timeout: 10000 });

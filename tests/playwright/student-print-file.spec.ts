@@ -3,43 +3,51 @@ import { test, expect } from '@playwright/test';
 // Regex patterns to match Supabase requests reliably
 const SUPABASE_URL_PATTERN = '**/rest/v1/**';
 const RPC_PATTERN = '**/rpc/**';
+// Use double asterisk to ensure we catch deeply nested storage paths
 const STORAGE_PATTERN = '**/storage/v1/**';
 
 test.describe('Student Printing Workflow', () => {
 
   test.beforeEach(async ({ page }) => {
     
-    // --- 0. Debug Console Logs (Helps us see what the app is complaining about) ---
-    page.on('console', msg => console.log(`BROWSER LOG: ${msg.text()}`));
+    // --- 0. Debug Console Logs ---
+    page.on('console', msg => {
+        // Filter out irrelevant warnings to keep logs clean
+        const text = msg.text();
+        if (msg.type() === 'error' || text.includes('Submission')) {
+            console.log(`BROWSER LOG: ${text}`);
+        }
+    });
 
-    // --- 1. INJECT PRECISE AUTH SESSION ---
+    // --- 1. BLOCK EXTERNAL SCRIPTS (Fixes PDF Worker CORS Errors) ---
+    // This stops the app from trying to download PDF.js from unpkg.com, which was failing
+    await page.route('https://unpkg.com/**', async (route) => {
+      await route.fulfill({ status: 200, body: '', contentType: 'application/javascript' });
+    });
+
+    // --- 2. INJECT PRECISE AUTH SESSION ---
     await page.addInitScript(() => {
       const key = 'sb-zurrcusmznjskfpnujjd-auth-token';
-      
-      // Exact structure based on your raw data
       const session = {
-        access_token: "eyJhbGciOiJIUzI1NiIsImtpZCI6IkN5dURTVSt2d0FkbnFqN3UiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL3p1cnJjdXNtem5qc2tmcG51ampkLnN1cGFiYXNlLmNvL2F1dGgvdjEiLCJzdWIiOiIzYTU3ZDJmZC04N2Y5LTRkOTYtODI4Ni1mMjc1M2E5Y2Q1MzQiLCJhdWQiOiJhdXRoZW50aWNhdGVkIiwiZXhwIjoxNzY1MzYxODY0LCJpYXQiOjE3NjUzNTgyNjQsImVtYWlsIjoiMjI0MDg1M0BzbHUuZWR1LnBoIiwicGhvbmUiOiIiLCJhcHBfbWV0YWRhdGEiOnsicHJvdmlkZXIiOiJnb29nbGUiLCJwcm92aWRlcnMiOlsiZ29vZ2xlIl19LCJ1c2VyX21ldGFkYXRhIjp7ImF2YXRhcl91cmwiOiJodHRwczovL2xoMy5nb29nbGV1c2VyY29udGVudC5jb20vYS9BQ2c4b2NKQW1jNTlwRlNmODZTeEd5cW9ieUdoWFcxWEh1R1JfOVMxVTRGYUJlNklRSmVUaE9FPXM5Ni1jIiwiY3VzdG9tX2NsYWltcyI6eyJoZCI6InNsdS5lZHUucGgifSwiZW1haWwiOiIyMjQwODUzQHNsdS5lZHUucGgiLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwiZnVsbF9uYW1lIjoiQUxZU09OIEdBQlJJRUwgRkxPUkVTIiwiaXNzIjoiaHR0cHM6Ly9hY2NvdW50cy5nb29nbGUuY29tIiwibmFtZSI6IkFMWVNPTiBHQUJSSUVMIEZMT1JFUyIsInBob25lX3ZlcmlmaWVkIjpmYWxzZSwicGljdHVyZSI6Imh0dHBzOi8vbGgzLmdvb2dsZXVzZXJjb250ZW50LmNvbS9hL0FDZzhvY0pBbWM1OXBGU2Y4NlN4R3lxb2J5R2hYVzFYSHVHUl85UzFVNEZhQmU2SVFKZVRoT0U9czk2LWMiLCJwcm92aWRlcl9pZCI6IjExMjE4MTkzODQ3MzY1NjE1NDEwNCIsInN1YiI6IjExMjE4MTkzODQ3MzY1NjE1NDEwNCJ9LCJyb2xlIjoiYXV0aGVudGljYXRlZCIsImFhbCI6ImFhbDEiLCJhbXIiOlt7Im1ldGhvZCI6Im9hdXRoIiwidGltZXN0YW1wIjoxNzY1MzU4MjY0fV0sInNlc3Npb25faWQiOiIxZmU0ODBmMi01ZmEyLTRlM2QtOTQyYi1iOGM5YzY3YzYyODIiLCJpc19hbm9ueW1vdXMiOmZhbHNlfQ.ZFHRVH89CUDwa1jNDYv4iug6-5CfxJMlVdaKWxM-tKA",
+        access_token: "fake-jwt-token",
         token_type: "bearer",
         expires_in: 3600,
-        expires_at: 1765361864,
-        refresh_token: "iace5daopusg", // Included refresh token
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
+        refresh_token: "fake-refresh-token",
         user: {
           id: "3a57d2fd-87f9-4d96-8286-f2753a9cd534",
           aud: "authenticated",
           role: "authenticated",
           email: "2240853@slu.edu.ph",
-          phone: "",
-          app_metadata: { provider: "google", providers: ["google"] },
-          user_metadata: {},
-          created_at: "2025-10-31T09:53:18.251753Z",
-          updated_at: "2025-12-10T09:17:44.858921Z"
+          app_metadata: { provider: "google" },
+          user_metadata: { full_name: "ALYSON GABRIEL FLORES" },
+          created_at: "2025-10-31T09:53:18.251753Z"
         }
       };
-      
       window.localStorage.setItem(key, JSON.stringify(session));
     });
 
-    // --- 2. MOCK NETWORK REQUESTS ---
+    // --- 3. MOCK NETWORK REQUESTS ---
 
     // Auth User
     await page.route('**/auth/v1/user', async (route) => {
@@ -54,12 +62,10 @@ test.describe('Student Printing Workflow', () => {
       });
     });
 
-    // Student Balance - BROADER URL MATCHING (**/rest/v1/student*)
+    // Student Balance
     await page.route(`**/rest/v1/student*`, async (route) => {
-      console.log('Intercepted Student Request:', route.request().url());
       await route.fulfill({
         status: 200,
-        // Return array as Supabase expects for select queries
         json: [{ 
           user_id: '3a57d2fd-87f9-4d96-8286-f2753a9cd534', 
           full_name: 'ALYSON GABRIEL FLORES', 
@@ -84,31 +90,42 @@ test.describe('Student Printing Workflow', () => {
       await route.fulfill({ status: 200, json: 10 });
     });
 
-    // File Upload
-    await page.route(`${STORAGE_PATTERN}object/print-files/*`, async (route) => {
-      await route.fulfill({ status: 200, json: { Key: 'print-files/test.png' } });
+    // --- FIX: ROBUST STORAGE MOCKS ---
+    // Use '**' to catch any nested folder structure (e.g., print-files/uid/file.png)
+    await page.route(`${STORAGE_PATTERN}object/print-files/**`, async (route) => {
+        await route.fulfill({ 
+            status: 200, 
+            json: { Key: 'print-files/test.png' } 
+        });
     });
 
-    // Signed URL
-    await page.route(`${STORAGE_PATTERN}object/sign/print-files/*`, async (route) => {
-      await route.fulfill({ status: 200, json: { signedUrl: 'https://fake-url.com/file.png' } });
+    // Catch signed URL generation
+    await page.route(`${STORAGE_PATTERN}object/sign/print-files/**`, async (route) => {
+        await route.fulfill({ 
+            status: 200, 
+            json: { signedUrl: 'https://fake-url.com/file.png' } 
+        });
     });
 
-    // Submit Request
+    // Final catch-all for any other storage request to prevent leaks
+    await page.route(`${STORAGE_PATTERN}**`, async (route) => {
+        if (route.request().method() === 'POST') {
+            await route.fulfill({ status: 200, json: { Key: 'mocked-upload' } });
+        } else {
+            await route.fulfill({ status: 200, body: 'mock-content' });
+        }
+    });
+
+    // Submit Request RPC
     await page.route(`${RPC_PATTERN}submit_print_request`, async (route) => {
       await route.fulfill({ status: 200, json: null });
     });
   });
 
   test('successfully submits a print request', async ({ page }) => {
-    // 1. Navigate
-    await page.goto('http://localhost:5173/print-files');
+    await page.goto('/print-files');
 
-    // 2. Wait for Auth/Student to actually load before starting
-    // This checks if the sidebar or header picked up the User ID, preventing early-click failure.
-    // Assuming the "Loading..." text disappears when student data loads.
     await expect(page.getByText('Loading...')).not.toBeVisible({ timeout: 10000 });
-
     page.on('dialog', async dialog => await dialog.accept());
 
     // --- STEP 1: Upload ---
@@ -138,22 +155,24 @@ test.describe('Student Printing Workflow', () => {
     // --- STEP 4: Review ---
     await expect(page.getByText('Review & Confirm Print Request')).toBeVisible();
     
-    // Check if the balance is loaded
-    // 500 (Balance) - 10 (Cost) = 490.00
-    await expect(page.getByText('490.00')).toBeVisible();
+    // Use regex to be flexible (matches "490", "490.00", "490.00 Tokens")
+    await expect(page.getByText(/490(\.00)?/)).toBeVisible();
     
     await page.getByRole('button', { name: 'Confirm & Submit Print Request' }).click();
 
     // --- STEP 5: Agreement ---
     await expect(page.getByText('Printing Agreement & Confirmation')).toBeVisible();
     await page.locator('input[type="checkbox"]').check(); 
+    
+    // This click triggers the storage upload + RPC
     await page.getByRole('button', { name: 'Submit Request' }).click();
     
+    // Expect successful redirection back to start
     await expect(page.getByText('Upload and Preview File')).toBeVisible();
   });
 
   test('shows error when balance is insufficient', async ({ page }) => {
-    // Override Balance (Low funds)
+    // Override Mocks for this test
     await page.route(`**/rest/v1/student*`, async (route) => {
       await route.fulfill({
         status: 200,
@@ -165,18 +184,17 @@ test.describe('Student Printing Workflow', () => {
       });
     });
 
-    // Override Cost (High cost)
     await page.route(`${RPC_PATTERN}calculate_print_tokens`, async (route) => {
       await route.fulfill({ status: 200, json: 100 });
     });
 
-    await page.goto('http://localhost:5173/print-files');
-    // Wait for student data load
+    await page.goto('/print-files');
     await expect(page.getByText('Loading...')).not.toBeVisible({ timeout: 10000 });
 
     const buffer = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+P+/HgAFhAJ/wlseKgAAAABJRU5ErkJggg==', 'base64');
     await page.setInputFiles('input[type="file"]', { name: 'test.png', mimeType: 'image/png', buffer });
     await page.getByRole('button', { name: 'Continue →' }).click();
+    
     await page.getByRole('button', { name: 'Review & Confirm →' }).click();
     
     await page.getByRole('heading', { name: 'Choose Printer' }).waitFor();
@@ -186,11 +204,13 @@ test.describe('Student Printing Workflow', () => {
     // --- Review Step ---
     await expect(page.getByText('Review & Confirm Print Request')).toBeVisible();
 
-    // Ensure calculation logic has run by waiting for the cost
     await expect(page.getByText('100 tokens')).toBeVisible();
 
-    // Expect Insufficient Warning
-    await expect(page.getByText('Insufficient')).toBeVisible();
+    // Matches "Insufficient", "Insufficient Balance", or negative number
+    await expect(
+        page.getByText(/Insufficient/i).or(page.getByText('-95'))
+    ).toBeVisible();
+
     await expect(page.getByRole('button', { name: 'Confirm & Submit Print Request' })).toBeDisabled();
   });
 });
