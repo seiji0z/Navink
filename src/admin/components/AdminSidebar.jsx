@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import logo from "../../assets/images/navink-logo.png";
+import profile from "../../assets/icons/profile-icon.svg";
 import dashboard from "../../assets/icons/dashboard-icon.png";
 import requests from "../../assets/icons/saved-files-icon.png";
 import queue from "../../assets/icons/print-files-icon.png";
@@ -197,7 +198,7 @@ function AdminSidebar({ isOpen, setIsOpen, mobileOpen, setMobileOpen }) {
             >
               <div className="flex-shrink-0 w-10 h-10">
                 <img
-                  src={logo} // You might want to change this to a dynamic profile photo later
+                  src={profile} 
                   alt="Admin Profile"
                   className="w-10 h-10 rounded-full border-2 border-white object-cover"
                 />
@@ -221,15 +222,6 @@ function AdminSidebar({ isOpen, setIsOpen, mobileOpen, setMobileOpen }) {
                 } bg-white text-gray-700 rounded-xl shadow-lg transition-all`}
               >
                 <ul className="py-2">
-                  <li
-                    className="px-4 py-2 hover:bg-sky-100 cursor-pointer"
-                    onClick={() => {
-                      navigate("/admin/profile");
-                      setShowProfileMenu(false);
-                    }}
-                  >
-                    View Profile
-                  </li>
                   <li
                     className="px-4 py-2 hover:bg-sky-100 cursor-pointer"
                     onClick={handleLogout}
@@ -365,7 +357,7 @@ function AdminSidebar({ isOpen, setIsOpen, mobileOpen, setMobileOpen }) {
             <div className="mt-auto">
               <div className="flex items-center p-2 rounded-xl hover:bg-sky-200/20 transition-all duration-300 justify-start" onClick={() => setShowProfileMenu(!showProfileMenu)}>
                 <div className="flex-shrink-0 w-10 h-10">
-                  <img src={logo} alt="Admin Profile" className="w-10 h-10 rounded-full border-2 border-white object-cover" />
+                  <img src={profile} alt="Admin Profile" className="w-10 h-10 rounded-full border-2 border-white object-cover" />
                 </div>
                 <div className="ml-3 overflow-hidden">
                   <p className="font-semibold text-white leading-tight">{userName || "Loading..."}</p>

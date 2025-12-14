@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react"; 
+import { supabase } from "../../supabaseClient";
 import AdminSidebar from "../components/AdminSidebar";
 import TotalUsersCard from "../components/dashboard/TotalUsersCard";
 import PendingRequestsCard from "../components/dashboard/PendingRequestsCard";
@@ -9,6 +10,31 @@ import PrintQueueCard from "../components/dashboard/PrintQueueCard";
 function AdminHome() {
   const [isOpen, setIsOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [adminName, setAdminName] = useState("Administrator"); 
+
+  useEffect(() => {
+    const fetchAdminProfile = async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+
+        if (user) {
+          const { data: profile, error } = await supabase
+            .from('staff')
+            .select('full_name')
+            .eq('id', user.id)
+            .single();
+          
+          if (profile && !error) {
+            setAdminName(profile.full_name);
+          }
+        }
+      } catch (error) {
+        console.error("Error fetching admin name:", error);
+      }
+    };
+
+    fetchAdminProfile();
+  }, []);
 
   return (
     <div className="fade-in flex h-screen bg-sky-100 overflow-hidden">
@@ -44,7 +70,7 @@ function AdminHome() {
             className="text-3xl font-bold text-sky-600"
             style={{ fontFamily: "Urbanist-Bold, sans-serif" }}
           >
-            Tim Berners–Lee
+            {adminName}
           </h1>
         </div>
 
