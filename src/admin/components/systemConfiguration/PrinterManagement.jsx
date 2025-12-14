@@ -3,7 +3,7 @@ import React, { useEffect, useState } from "react";
 import { supabase } from "../../../supabaseClient";
 import logo from "../../../assets/icons/toggle-icon.svg";
 
-function PrinterManagement({ staffId, staffEmail }) {
+function PrinterManagement({ staffId}) {
   const [isOpen, setIsOpen] = useState(true);
   const [printers, setPrinters] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -43,6 +43,7 @@ function PrinterManagement({ staffId, staffEmail }) {
           printer_name: form.printer_name,
           location: form.location,
           status: form.status,
+          last_updated: new Date().toISOString(),
         })
         .eq("printer_id", editingId);
 
