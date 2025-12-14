@@ -19,7 +19,7 @@ function PoliciesCard() {
         </p>
 
         <ul className="list-disc list-inside text-gray-600 space-y-1">
-          <li>The printing service only accepts files in <b>PDF format</b></li>
+          <li>The printing service only accepts files in <b>PDF format</b>.</li>
           <li>
             Each student receives <b>500 tokens per semester</b> — non-transferable and non-carryover.
           </li>

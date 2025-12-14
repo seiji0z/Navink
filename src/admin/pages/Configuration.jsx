@@ -4,6 +4,7 @@ import AdminSidebar from "../components/AdminSidebar";
 import PrintDetailsSettings from "../components/systemConfiguration/PrintDetailsSettings";
 import PrinterManagement from "../components/systemConfiguration/PrinterManagement";
 import AuditLog from "../components/systemConfiguration/AuditLog";
+import TokenResetSetting from "../components/systemConfiguration/TokenResetSetting";
 
 function Configuration() {
   const [isOpen, setIsOpen] = useState(true);
@@ -68,8 +69,13 @@ function Configuration() {
         </div>
 
         {/* Real Audit Log */}
-        <div className="mt-6">
+        <div className="mb-6">
           <AuditLog />
+        </div>
+
+        {/* Token Reset */}
+        <div className="mb-6">
+          <TokenResetSetting staffId={currentStaffId} staffEmail={staffEmail} />
         </div>
       </main>
     </div>
