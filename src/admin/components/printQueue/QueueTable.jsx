@@ -194,7 +194,7 @@ function QueueTable({ jobs, onStatusUpdate }) {
                     <td className="px-4 py-3 max-w-[200px]">
                       <div className="flex items-center gap-2">
                         <img
-                          src={avatarPlaceholder}
+                          src={job.profile_photo || avatarPlaceholder}
                           alt={job.student_name || "Student"}
                           className="w-8 h-8 rounded-full object-cover border"
                         />
@@ -252,8 +252,11 @@ function QueueTable({ jobs, onStatusUpdate }) {
                 </div>
                 <div className="text-xs text-gray-500 mb-1 truncate">Job #{String(job.queue_position).padStart(3, "0")}</div>
                 <div className="flex items-center gap-2 mb-1">
-                  <img src={avatarPlaceholder} alt={job.student_name || "Student"} className="w-9 h-9 rounded-full object-cover border" />
-                  <div className="text-sm text-gray-700 truncate max-w-[200px]" title={job.file_name}>{job.file_name}</div>
+                  <img 
+                    src={job.profile_photo || avatarPlaceholder} 
+                    alt={job.student_name || "Student"} 
+                    className="w-9 h-9 rounded-full object-cover border" 
+                  />                  <div className="text-sm text-gray-700 truncate max-w-[200px]" title={job.file_name}>{job.file_name}</div>
                 </div>
                 <div className="text-sm text-gray-700 truncate mb-1" title={job.printer_name}>Printer: {job.printer_name}</div>
                 <div className="text-xs text-gray-500 mb-1">

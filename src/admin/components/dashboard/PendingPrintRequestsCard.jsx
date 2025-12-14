@@ -21,7 +21,7 @@ function PendingPrintRequestsCard() {
   const fetchPendingRequests = async () => {
     setLoading(true);
 
-    // ✅ Updated join + correct column names
+    // Updated join + correct column names
     const { data, error } = await supabase
       .from("print_transaction")
       .select(`
@@ -42,7 +42,8 @@ function PendingPrintRequestsCard() {
             full_name,
             email,
             course,
-            year_level
+            year_level,
+            profile_photo
           )
         )
       `)
@@ -51,13 +52,14 @@ function PendingPrintRequestsCard() {
       .limit(5);
 
     if (error) {
-      console.error("❌ Error fetching pending requests:", error);
+      console.error("Error fetching pending requests:", error);
       setRequests([]);
     } else {
       const formatted = data.map((item) => ({
         transactionId: item.transaction_id,
         requestId: item.request?.request_id,
         student: item.request?.student?.full_name || "Unknown Student",
+        profilePhoto: item.request?.student?.profile_photo,
         document: item.request?.file_name || "Unknown File",
         submitted: timeAgo(item.request?.datetime_requested),
         status: item.status,
@@ -69,7 +71,7 @@ function PendingPrintRequestsCard() {
   };
 
   const handleStatusUpdate = async (transactionId, newStatus, requestId) => {
-    // 1️⃣ Update transaction status
+    // Update transaction status
     const { error: txError } = await supabase
       .from("print_transaction")
       .update({
@@ -79,12 +81,12 @@ function PendingPrintRequestsCard() {
       .eq("transaction_id", transactionId);
 
     if (txError) {
-      console.error("❌ Error updating transaction:", txError);
+      console.error("Error updating transaction:", txError);
       alert("Failed to update request status.");
       return;
     }
 
-    // 2️⃣ If Approved, add to queue
+    // If Approved, add to queue
     if (newStatus === "Approved") {
       try {
         const { data: maxData, error: maxError } = await supabase
@@ -110,13 +112,13 @@ function PendingPrintRequestsCard() {
 
         if (queueError) throw queueError;
 
-        console.log(`✅ Added request ${requestId} to print queue.`);
+        console.log(`Added request ${requestId} to print queue.`);
       } catch (err) {
-        console.error("❌ Error adding to print queue:", err);
+        console.error("Error adding to print queue:", err);
       }
     }
 
-    // 3️⃣ Remove from UI
+    // Remove from UI
     setRequests((prev) =>
       prev.filter((req) => req.transactionId !== transactionId)
     );
@@ -156,12 +158,16 @@ function PendingPrintRequestsCard() {
         <p className="text-gray-500 text-center">No pending print requests.</p>
       ) : (
         <>
-          {/* 📱 Mobile view */}
+          {/* Mobile view */}
           <div className="md:hidden space-y-3">
             {requests.slice(0, 3).map((req, idx) => (
               <div key={idx} className="rounded-xl border border-gray-200 p-4">
                 <div className="flex items-start">
-                  <img src={logo} alt="User" className="w-9 h-9 rounded-full mr-3" />
+                  <img 
+                    src={req.profilePhoto || logo} 
+                    alt="User" 
+                    className="w-9 h-9 rounded-full mr-3 object-cover" 
+                  />
                   <div className="flex-1">
                     <div className="flex justify-between items-start">
                       <p className="font-medium text-gray-900">{req.student}</p>
@@ -199,7 +205,7 @@ function PendingPrintRequestsCard() {
             ))}
           </div>
 
-          {/* 💻 Desktop view */}
+          {/* Desktop view */}
           <div className="hidden md:block overflow-x-auto">
             <table className="min-w-[720px] w-full text-sm text-gray-700">
               <thead>
@@ -216,7 +222,11 @@ function PendingPrintRequestsCard() {
                   <tr key={idx} className="border-b last:border-none">
                     <td className="px-4 py-4">
                       <div className="flex items-center gap-3">
-                        <img src={logo} alt="User" className="w-8 h-8 rounded-full" />
+                        <img 
+                            src={req.profilePhoto || logo} 
+                            alt="User" 
+                            className="w-8 h-8 rounded-full object-cover" 
+                        />
                         <div className="truncate max-w-[180px]">{req.student}</div>
                       </div>
                     </td>
