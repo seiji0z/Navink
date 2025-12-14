@@ -58,25 +58,22 @@ function Login() {
         const fullName = user.user_metadata?.full_name || user.user_metadata?.name || "New Student";
         const profilePhoto = user.user_metadata?.avatar_url || null;
 
-        // Check if student already exists
-        const { data: existingStudent } = await supabase
+        const { error: insertError } = await supabase
           .from("student")
-          .select("user_id")
-          .eq("user_id", userId)
-          .single();
+          .upsert({
+            user_id: userId,
+            full_name: fullName,
+            profile_photo: profilePhoto,
+            email: user.email
+          }, { 
+            onConflict: 'user_id',    // Check uniqueness on this column
+            ignoreDuplicates: true    // If exists, do nothing (don't overwrite)
+          });
 
-        if (!existingStudent) {
-          const { error: insertError } = await supabase
-            .from("student")
-            .insert({
-              user_id: userId,
-              full_name: fullName,
-              profile_photo: profilePhoto,
-              email: user.email
-            });
-
-          if (insertError) {
-            alert(`Error creating student profile: ${insertError.message}. Please contact an administrator.`);
+        if (insertError) {
+          console.error("Profile creation error:", insertError);
+          if (insertError.code !== "23505") { 
+            alert(`Error creating student profile: ${insertError.message}`);
             await supabase.auth.signOut();
             return;
           }
