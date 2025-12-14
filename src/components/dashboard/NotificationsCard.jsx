@@ -70,8 +70,7 @@ function Notifications() {
               student_id
             )
           `
-          )
-          .order("datetime_approved", { ascending: false });
+          );
 
         if (error) throw error;
 
@@ -92,7 +91,11 @@ function Notifications() {
             t.print_request?.datetime_requested,
         }));
 
-        setNotifications(formatted);
+        const sortedNotifications = formatted.sort((a, b) => {
+          return new Date(b.created_at) - new Date(a.created_at);
+        });
+
+        setNotifications(sortedNotifications);
       } catch (err) {
         console.error("Error fetching notifications:", err.message);
       } finally {
@@ -112,15 +115,15 @@ function Notifications() {
   }
 
   return (
-      <div className="bg-white rounded-3xl p-6 shadow-md flex flex-col gap-4 h-full min-h-[300px]">
-        <div className="flex justify-between items-center">
-          <h3
-            className="text-xl font-medium text-gray-600"
-            style={{ fontFamily: "Poppins-SemiBold, sans-serif" }}
-          >
-            Notifications
-          </h3>
-        </div>
+    <div className="bg-white rounded-3xl p-6 shadow-md flex flex-col gap-4 h-full min-h-[300px]">
+      <div className="flex justify-between items-center">
+        <h3
+          className="text-xl font-medium text-gray-600"
+          style={{ fontFamily: "Poppins-SemiBold, sans-serif" }}
+        >
+          Notifications
+        </h3>
+      </div>
 
       <ul className="flex flex-col gap-3 overflow-y-auto flex-1 pr-2 custom-scrollbar">
         {notifications.length > 0 ? (
@@ -142,7 +145,7 @@ function Notifications() {
             return (
               <li
                 key={notif.id}
-                className={`border rounded-xl p-3 sm:p-4 shadow-sm flex flex-col gap-1 transition-transform hover:scale-[1.01] ${style.bg} ${style.border}`}
+                className={`border rounded-xl p-3 sm:p-4 shadow-sm flex flex-col gap-1 ${style.bg} ${style.border}`}
               >
                 <p className="text-sm leading-snug">
                   <span className="text-navi font-semibold">
