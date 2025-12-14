@@ -77,9 +77,11 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
 
   // === CALL BACKEND FOR TOKEN COST ===
   useEffect(() => {
+    let isActive = true; 
+
     const calculateTokenCost = async () => {
       if (!data || selectedPages.length === 0 || copies < 1) {
-        setTokenCost(0);
+        if (isActive) setTokenCost(0);
         return;
       }
 
@@ -95,17 +97,22 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
         }
       );
 
-      if (error) {
-        console.warn("Token calculation failed:", error);
-        setTokenCost(0);
-      } else {
-        setTokenCost(cost || 0);
+      if (isActive) {
+        if (error) {
+          console.warn("Token calculation failed:", error);
+          setTokenCost(0);
+        } else {
+          setTokenCost(cost || 0);
+        }
+        setCalculating(false);
       }
-
-      setCalculating(false);
     };
 
     calculateTokenCost();
+
+    return () => {
+      isActive = false;
+    };
   }, [copies, colorMode, selectedPages.length, data?.isImagePrint]);
 
   const handleNext = () => {
