@@ -19,25 +19,26 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
   const [tokenCost, setTokenCost] = useState(0);
   const [calculating, setCalculating] = useState(false);
 
-  // Initialize from previous step
   useEffect(() => {
     if (data) {
-      setTotalPages(data.totalPages || 1);
+      setTotalPages(data.totalPages);
       setPreviewUrl(data.previewUrl);
-      const allPages = Array.from({ length: data.totalPages || 1 }, (_, i) => i + 1);
-      setSelectedPages(allPages);
     }
   }, [data]);
 
   // Page range parser & validator
   const parseRange = (rangeStr) => {
     const pages = new Set();
-    const parts = rangeStr.split(",").map(r => r.trim());
+    const parts = rangeStr.split(",").map((r) => r.trim());
     for (let part of parts) {
       if (part.includes("-")) {
         const [start, end] = part.split("-").map(Number);
         if (!isNaN(start) && !isNaN(end)) {
-          for (let i = Math.max(1, start); i <= Math.min(end, totalPages); i++) {
+          for (
+            let i = Math.max(1, start);
+            i <= Math.min(end, totalPages);
+            i++
+          ) {
             pages.add(i);
           }
         }
@@ -57,9 +58,9 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
     return pages.length > 0;
   };
 
-  // Update selected pages when range changes
   useEffect(() => {
     if (printRangeOption === "All Pages") {
+      // Creates array [1, 2, 3 ... totalPages]
       setSelectedPages(Array.from({ length: totalPages }, (_, i) => i + 1));
       setRangeError("");
     } else if (printRangeOption === "Select Pages" && customRange) {
@@ -67,10 +68,12 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
         setSelectedPages(parseRange(customRange));
         setRangeError("");
       } else {
-        setRangeError(`Invalid range. Use format: 1-5, 8, 10 (max ${totalPages})`);
+        setRangeError(
+          `Invalid range. Use format: 1-5, 8, 10 (max ${totalPages})`
+        );
       }
     }
-  }, [customRange, printRangeOption, totalPages]);
+  }, [customRange, printRangeOption, totalPages]); // runs when totalPages changes
 
   // === CALL BACKEND FOR TOKEN COST ===
   useEffect(() => {
@@ -82,12 +85,15 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
 
       setCalculating(true);
 
-      const { data: cost, error } = await supabase.rpc("calculate_print_tokens", {
-        p_is_image: !!data.isImagePrint,
-        p_color_mode: colorMode,
-        p_num_pages: selectedPages.length,
-        p_num_copies: copies,
-      });
+      const { data: cost, error } = await supabase.rpc(
+        "calculate_print_tokens",
+        {
+          p_is_image: !!data.isImagePrint,
+          p_color_mode: colorMode,
+          p_num_pages: selectedPages.length,
+          p_num_copies: copies,
+        }
+      );
 
       if (error) {
         console.warn("Token calculation failed:", error);
@@ -117,7 +123,7 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
       printOption,
       printDate: printOption === "later" ? printDate : null,
       selectedPages,
-      tokenCost, // now from backend
+      tokenCost,
     });
   };
 
@@ -130,7 +136,6 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Left: Settings */}
         <div className="space-y-5">
-
           {/* Copies */}
           <div>
             <label className="block font-medium text-gray-700">Copies</label>
@@ -138,14 +143,18 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
               type="number"
               min="1"
               value={copies}
-              onChange={(e) => setCopies(Math.max(1, parseInt(e.target.value) || 1))}
+              onChange={(e) =>
+                setCopies(Math.max(1, parseInt(e.target.value) || 1))
+              }
               className="w-full mt-1 p-3 border rounded-lg focus:ring-2 focus:ring-sky-500"
             />
           </div>
 
           {/* Paper Size */}
           <div>
-            <label className="block font-medium text-gray-700">Paper Size</label>
+            <label className="block font-medium text-gray-700">
+              Paper Size
+            </label>
             <select
               value={paperSize}
               onChange={(e) => setPaperSize(e.target.value)}
@@ -159,7 +168,9 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
 
           {/* Color Mode */}
           <div>
-            <label className="block font-medium text-gray-700">Color Mode</label>
+            <label className="block font-medium text-gray-700">
+              Color Mode
+            </label>
             <select
               value={colorMode}
               onChange={(e) => setColorMode(e.target.value)}
@@ -203,14 +214,18 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
                   onChange={(e) => setCustomRange(e.target.value)}
                   className="w-full p-3 border rounded-lg"
                 />
-                {rangeError && <p className="text-red-500 text-sm mt-1">{rangeError}</p>}
+                {rangeError && (
+                  <p className="text-red-500 text-sm mt-1">{rangeError}</p>
+                )}
               </div>
             )}
           </div>
 
           {/* Print Date */}
           <div>
-            <label className="block font-medium text-gray-700">When to Print</label>
+            <label className="block font-medium text-gray-700">
+              When to Print
+            </label>
             <div className="flex gap-6 mt-2">
               <label className="flex items-center gap-2">
                 <input
@@ -243,9 +258,15 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
           {/* Token Cost */}
           <div className="pt-4 border-t">
             <div className="flex justify-between items-center">
-              <span className="font-medium text-gray-700">Estimated Token Cost:</span>
+              <span className="font-medium text-gray-700">
+                Estimated Token Cost:
+              </span>
               <div className="text-2xl font-bold text-sky-600">
-                {calculating ? "..." : tokenCost > 0 ? `${tokenCost} tokens` : "—"}
+                {calculating
+                  ? "..."
+                  : tokenCost > 0
+                  ? `${tokenCost} tokens`
+                  : "—"}
               </div>
             </div>
           </div>
@@ -257,14 +278,19 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
             {previewUrl ? (
               <Document file={previewUrl} loading="Loading preview...">
                 {selectedPages.map((pageNum) => (
-                  <div key={pageNum} className="mb-6 pb-4 border-b last:border-0">
+                  <div
+                    key={pageNum}
+                    className="mb-6 pb-4 border-b last:border-0"
+                  >
                     <p className="text-xs text-gray-500 mb-2">Page {pageNum}</p>
                     <Page
                       pageNumber={pageNum}
                       renderTextLayer={false}
                       renderAnnotationLayer={false}
                       width={320}
-                      className={colorMode === "Black & White" ? "grayscale" : ""}
+                      className={
+                        colorMode === "Black & White" ? "grayscale" : ""
+                      }
                     />
                   </div>
                 ))}

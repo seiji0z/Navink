@@ -105,7 +105,10 @@ function PrinterManagement({ staffId}) {
     const newStatus = printer.status === "Online" ? "Offline" : "Online";
     const { error } = await supabase
       .from("printer")
-      .update({ status: newStatus })
+      .update({ 
+        status: newStatus,
+        last_updated: new Date().toISOString()
+      })
       .eq("printer_id", printer.printer_id);
 
     if (!error) {

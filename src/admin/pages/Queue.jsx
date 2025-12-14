@@ -79,7 +79,7 @@ function Queue() {
   const [filters, setFilters] = useState({
     status: "",
     printer: "",
-    department: "",
+    location: "",
   });
 
   // --- MEMOIZED: Filter Logic ---
@@ -105,9 +105,8 @@ function Queue() {
     if (filters.printer) {
       result = result.filter((job) => job.printer_name === filters.printer);
     }
-    // Note: Add 'department' to your SQL function if you want to filter by it
-    if (filters.department) {
-      result = result.filter((job) => job.department === filters.department);
+    if (filters.location) {
+      result = result.filter((job) => job.printer_location === filters.location);
     }
 
     return result;
@@ -136,7 +135,7 @@ function Queue() {
   // Handlers
   const handleClearFilters = () => {
     setSearchTerm("");
-    setFilters({ status: "", printer: "", department: "" });
+    setFilters({ status: "", printer: "", location: "" });
   };
 
   return (
