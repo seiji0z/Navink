@@ -7,7 +7,7 @@ const StepUploadPreview = ({ onNext }) => {
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [totalPages, setTotalPages] = useState(null); // null = not loaded
+  const [totalPages, setTotalPages] = useState(null);
   const [classification, setClassification] = useState("");
   const [isImagePrint, setIsImagePrint] = useState(false);
 
@@ -15,51 +15,44 @@ const StepUploadPreview = ({ onNext }) => {
     const selected = e.target.files?.[0];
     if (!selected) return;
 
+    // Strict Validation: Check if file is PDF
+    if (selected.type !== "application/pdf" && !selected.name.toLowerCase().endsWith(".pdf")) {
+      alert("Only PDF files are allowed.");
+      return;
+    }
+
     setFile(selected);
     setPreviewUrl(URL.createObjectURL(selected));
     setTotalPages(null);
     setClassification("Analyzing...");
     setIsImagePrint(false);
 
-    const isImage = selected.type.startsWith("image/");
+    // Remove "isImage" logic and go straight to PDF processing
+    try {
+      const loadingTask = pdfjs.getDocument(URL.createObjectURL(selected));
+      const pdf = await loadingTask.promise;
+      const pages = pdf.numPages;
 
-    if (isImage) {
-      setTotalPages(1);
-      setIsImagePrint(true);
-      setClassification("Image Printing");
-      return;
-    }
+      setTotalPages(pages);
+      setIsImagePrint(false);
+      setClassification(pages === 1 ? "Single-page PDF" : "PDF Document");
 
-    if (selected.type === "application/pdf" || selected.name.toLowerCase().endsWith(".pdf")) {
+      // Optional: Smart image detection (Checks if the PDF is just a scanned image)
       try {
-        const loadingTask = pdfjs.getDocument(URL.createObjectURL(selected));
-        const pdf = await loadingTask.promise;
-        const pages = pdf.numPages;
-
-        setTotalPages(pages);
-        setIsImagePrint(false);
-        setClassification(pages === 1 ? "Single-page PDF" : "PDF Document");
-
-        // Optional: Smart image detection (if first page has no text)
-        try {
-          const page = await pdf.getPage(1);
-          const textContent = await page.getTextContent();
-          const hasText = textContent.items.length > 5; // arbitrary threshold
-          if (!hasText && pages <= 3) {
-            setIsImagePrint(true);
-            setClassification("Image-heavy PDF (Treated as Image Print)");
-          }
-        } catch (e) {
-          // ignore text extraction errors
+        const page = await pdf.getPage(1);
+        const textContent = await page.getTextContent();
+        const hasText = textContent.items.length > 5;
+        if (!hasText && pages <= 3) {
+          setIsImagePrint(true);
+          setClassification("Image-heavy PDF (Treated as Image Print)");
         }
-      } catch (err) {
-        console.warn("PDF failed to load:", err);
-        setTotalPages(1);
-        setClassification("PDF (Failed to read)");
+      } catch (e) {
+        // ignore text extraction errors
       }
-    } else {
+    } catch (err) {
+      console.warn("PDF failed to load:", err);
       setTotalPages(1);
-      setClassification("Unsupported file type");
+      setClassification("PDF (Failed to read)");
     }
   };
 
@@ -87,14 +80,14 @@ const StepUploadPreview = ({ onNext }) => {
       )}
 
       <h2 className="text-xl sm:text-2xl font-semibold text-sky-700 mb-6">
-        Upload and Preview File
+        Upload PDF
       </h2>
 
       <div className="flex flex-col items-center border-2 border-dashed border-sky-300 rounded-xl p-16 hover:bg-sky-50 transition">
         <input
           id="fileUpload"
           type="file"
-          accept="application/pdf,image/*"
+          accept="application/pdf" 
           onChange={handleFileChange}
           className="hidden"
         />
@@ -102,7 +95,7 @@ const StepUploadPreview = ({ onNext }) => {
           htmlFor="fileUpload"
           className="cursor-pointer bg-[#1F6D8B] hover:bg-sky-600 text-white px-6 py-3 rounded-lg font-medium transition"
         >
-          Choose File
+          Choose PDF File
         </label>
 
         {file && (
@@ -128,11 +121,7 @@ const StepUploadPreview = ({ onNext }) => {
 
       {previewUrl && (
         <div className="mt-6 border rounded-lg overflow-hidden shadow-sm">
-          {file.type.startsWith("image/") ? (
-            <img src={previewUrl} alt="Preview" className="w-full max-h-96 object-contain" />
-          ) : (
-            <iframe src={previewUrl} title="PDF Preview" className="w-full h-96" />
-          )}
+          <iframe src={previewUrl} title="PDF Preview" className="w-full h-96" />
         </div>
       )}
 

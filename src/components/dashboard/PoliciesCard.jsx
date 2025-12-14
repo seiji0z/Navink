@@ -15,10 +15,11 @@ function PoliciesCard() {
       <div className="space-y-2 text-sm text-gray-700">
         <p>
           Printing services are available in the <b>Knowledge Center (BYOD) Lab </b> 
-          and the <b>Custodian’s Office (D521)</b> for <b>academic use only</b>.
+          and the <b>Custodian’s Office (D521)</b> for <b>academic use only</b>. 
         </p>
 
         <ul className="list-disc list-inside text-gray-600 space-y-1">
+          <li>The printing service only accepts files in <b>PDF format</b></li>
           <li>
             Each student receives <b>500 tokens per semester</b> — non-transferable and non-carryover.
           </li>

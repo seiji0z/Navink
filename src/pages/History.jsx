@@ -222,6 +222,7 @@ function HistoryPage() {
               <option value="Pending">Pending</option>
               <option value="Complete">Complete</option>
               <option value="Declined">Declined</option>
+              <option value="Cancelled">Cancelled by Staff</option>
             </select>
           </div>
 
