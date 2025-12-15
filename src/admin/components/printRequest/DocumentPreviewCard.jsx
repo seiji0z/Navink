@@ -1,13 +1,11 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 
-// Load PDF.js worker from the unpkg CDN
+
 pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
-// ✅ HELPER: Check if URL looks like an image
 const isImageFile = (url) => {
   if (!url) return false;
-  // Remove query params (e.g., ?token=...) to get clean extension
   const cleanUrl = url.split("?")[0].toLowerCase();
   return /\.(jpg|jpeg|png|gif|webp|bmp|svg)$/.test(cleanUrl);
 };
@@ -17,17 +15,14 @@ function DocumentPreviewCard({ previewUrl }) {
   const containerRef = useRef(null);
   const [pageWidth, setPageWidth] = useState(400);
 
-  // ✅ Check file type
   const isImage = isImageFile(previewUrl);
 
   useEffect(() => {
-    // Only add resize listener if it's a PDF (Images handle width via CSS)
     if (isImage) return;
 
     const handleResize = () => {
       if (!containerRef.current) return;
       const w = containerRef.current.clientWidth;
-      // Leave some padding; clamp width for readability
       const computed = Math.max(260, Math.min(w - 24, 480));
       setPageWidth(computed);
     };
@@ -46,12 +41,10 @@ function DocumentPreviewCard({ previewUrl }) {
     <div className="bg-gray-50 rounded-2xl p-5">
       <h3 className="font-semibold text-gray-700 mb-3">Document Preview</h3>
       
-      {/* Container with fixed height and scroll */}
       <div ref={containerRef} className="bg-white rounded-lg border overflow-y-auto max-h-[65vh] min-h-[300px] flex justify-center">
         {previewUrl ? (
-          // ✅ CONDITIONAL RENDERING
           isImage ? (
-            // --- IMAGE VIEW ---
+            // Image
             <div className="p-4 flex flex-col items-center justify-center w-full">
               <img 
                 src={previewUrl} 
@@ -62,7 +55,7 @@ function DocumentPreviewCard({ previewUrl }) {
               <p className="text-sm text-gray-500 mt-2">Image Preview</p>
             </div>
           ) : (
-            // --- PDF VIEW ---
+            // PDF
             <Document
               file={previewUrl}
               onLoadSuccess={onDocumentLoadSuccess}

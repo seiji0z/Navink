@@ -29,8 +29,8 @@ function CurrentQueues() {
         } = await supabase.auth.getUser();
         if (userError || !user) throw userError || new Error("No user logged in");
 
-        // Fetch requests that are in the queue, along with their
-        // queue status AND transaction details (for the token cost)
+        // (for the token cost) Fetch requests that are in the queue, along with their
+        // queue status AND transaction details 
         const { data: requestData, error: requestError } = await supabase
           .from("print_request")
           .select(`
@@ -53,19 +53,17 @@ function CurrentQueues() {
               tokens_deducted
             )
           `)
-          .eq("student_id", user.id) // Filter by user ID at the DB
+          .eq("student_id", user.id) 
           .order("datetime_requested", { ascending: false });
 
         if (requestError) throw requestError;
 
-        // Map the data (no JS filtering needed)
+        // Map data
         const studentQueues = requestData?.map((req) => {
-          // !inner ensures we have these.
-          // We take [0] in case the DB relationship is one-to-many.
+          // [0] to catch one-to-many relationships
           const queue = Array.isArray(req.print_queue) ? req.print_queue[0] : req.print_queue;
           const transaction = Array.isArray(req.print_transaction) ? req.print_transaction[0] : req.print_transaction;
 
-          // If data is somehow incomplete, skip it
           if (!queue || !transaction) return null;
 
           return {
@@ -88,7 +86,7 @@ function CurrentQueues() {
             date: new Date(req.datetime_requested).toLocaleString(),
           };
         })
-        .filter(Boolean); // Clean up any nulls, just in case
+        .filter(Boolean); 
 
         setQueues(studentQueues);
       } catch (err) {

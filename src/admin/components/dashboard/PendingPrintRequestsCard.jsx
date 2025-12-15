@@ -21,7 +21,6 @@ function PendingPrintRequestsCard() {
   const fetchPendingRequests = async () => {
     setLoading(true);
 
-    // Updated join + correct column names
     const { data, error } = await supabase
       .from("print_transaction")
       .select(`

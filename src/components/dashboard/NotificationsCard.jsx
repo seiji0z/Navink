@@ -79,7 +79,7 @@ function Notifications() {
           (t) => t.print_request?.student_id === user.id
         );
 
-        // Map into simplified notification objects
+        // Map to simplified notification objects
         const formatted = studentNotifs.map((t) => ({
           id: t.transaction_id,
           file_name: t.print_request?.file_name || "Unknown File",

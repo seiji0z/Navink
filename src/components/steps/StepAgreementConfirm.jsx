@@ -53,21 +53,21 @@ const StepAgreementConfirm = ({ onBack, onFinish, data, student, setStudent }) =
     }
 
     try {
-      // 1. Upload file
+      // Upload file
       const { error: uploadError } = await supabase.storage
         .from("print-files")
         .upload(filePath, data.file, { upsert: false });
 
       if (uploadError) throw uploadError;
 
-      // 2. Get Public/Signed URL
+      // Get Public/Signed URL
       const { data: signedUrlData } = await supabase.storage
         .from("print-files")
-        .createSignedUrl(filePath, 60 * 60 * 24 * 7); // 1 week validity
+        .createSignedUrl(filePath, 60 * 60 * 24 * 7); // this is valid for one week
       
       const fileUrl = signedUrlData?.signedUrl || null;
 
-      // 3. Prepare Payload
+      // Prepare Payload
       const rpcPayload = {
         p_student_id: user.id,
         p_file_name: uniqueFilename,
@@ -79,20 +79,18 @@ const StepAgreementConfirm = ({ onBack, onFinish, data, student, setStudent }) =
         p_page_range: data.printRange || (data.selectedPages?.join(",") || "All"),
         p_printer_id: printerIdToSave,
         p_is_image: !!data.isImagePrint,
-        // ✅ FIX: Directly use the date calculated in the Configure Step
-        // This will be ISO timestamp for "Now", or YYYY-MM-DD for "Later"
         p_scheduled_date: data.printDate 
       };
 
       console.log("🚀 Submitting Payload:", rpcPayload);
 
-      // 4. Call RPC
+      // Call RPC
       const { error: rpcError } = await supabase.rpc("submit_print_request", rpcPayload);
 
       if (rpcError) {
         console.warn("RPC Failed, attempting fallback...", rpcError);
         
-        // --- FALLBACK LOGIC ---
+        // Logic for fallback
         const { error: deductError } = await supabase
           .from("student")
           .update({ token_balance: Number(student.token_balance) - tokensUsed })
@@ -112,7 +110,7 @@ const StepAgreementConfirm = ({ onBack, onFinish, data, student, setStudent }) =
             paper_size: data.paperSize,
             page_range: rpcPayload.p_page_range,
             printer_id: printerIdToSave,
-            datetime_scheduled: rpcPayload.p_scheduled_date, // Uses the same fixed date
+            datetime_scheduled: rpcPayload.p_scheduled_date,
             status: "Pending", 
             remarks: "Manual Fallback Submission"
           })

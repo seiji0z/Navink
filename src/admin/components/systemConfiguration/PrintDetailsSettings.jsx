@@ -82,7 +82,7 @@ function PrintDetailsSettings({ staffId }) {
             setting.key.replace("default_", "")
           ]?.toString() || "";
 
-        // Only log if changed
+        // if changed, log 
         if (oldValue !== setting.value) {
           await supabase
             .from("settings")

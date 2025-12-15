@@ -17,7 +17,7 @@ const PrintJobTicketModal = ({ job, onClose, onProceed, loading }) => {
           </p>
         </div>
 
-        {/* The "Ticket" Details */}
+        {/* "Ticket" Details */}
         <div className="p-6 space-y-4">
           
           {/* Target Printer */}

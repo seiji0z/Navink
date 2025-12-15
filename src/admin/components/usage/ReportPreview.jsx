@@ -1,4 +1,3 @@
-// components/usage/ReportPreview.jsx
 import React, { useRef } from "react";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
@@ -19,14 +18,13 @@ export default function ReportPreview({ data, onClose }) {
     queueCounts, totalQueue
   } = data;
 
-  // ADD THESE REFS — THIS IS THE KEY
   const chart1Ref = useRef(); // Pages Over Time
   const chart2Ref = useRef(); // Top Users
   const chart3Ref = useRef(); // Color vs Grayscale
   const chart4Ref = useRef(); // Printer Usage
   const chart5Ref = useRef(); // Peak Hours
 
-  // === Chart Data (unchanged — perfect) ===
+  // Chart Data
   const timeData = Object.entries(pagesOverTime || {})
     .map(([date, pages]) => ({ date, pages }))
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -53,7 +51,7 @@ export default function ReportPreview({ data, onClose }) {
     .map(([hour, count]) => ({ hour: `${hour}:00`, count }))
     .sort((a, b) => parseInt(a.hour) - parseInt(b.hour));
 
-  // === FINAL PDF DOWNLOAD — CAPTURES REAL CHARTS ===
+  //Pdf download that captures real charts
   const handleDownloadPDF = async () => {
     const doc = new jsPDF({ unit: "mm", format: "a4" });
     const pageWidth = doc.internal.pageSize.getWidth();
@@ -143,9 +141,9 @@ export default function ReportPreview({ data, onClose }) {
           <button onClick={onClose} className="text-gray-500 hover:text-gray-700 text-3xl font-light">×</button>
         </div>
 
-        {/* Charts Grid — ADD ref={chartXRef} TO EACH CHART */}
+        {/* Charts Grid */}
         <div className="p-6 grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-          {/* 1. Pages Over Time */}
+          {/* Pages Over Time */}
           <div ref={chart1Ref} className="bg-gradient-to-br from-sky-50 to-blue-50 rounded-2xl p-6 shadow-md">
             <h3 className="text-lg font-semibold mb-4">Pages Printed Over Time</h3>
             <ResponsiveContainer width="100%" height={220}>
@@ -159,7 +157,7 @@ export default function ReportPreview({ data, onClose }) {
             </ResponsiveContainer>
           </div>
 
-          {/* 2. Top Users */}
+          {/* Top Users */}
           <div ref={chart2Ref} className="bg-gradient-to-br from-pink-50 to-rose-50 rounded-2xl p-6 shadow-md">
             <h3 className="text-lg font-semibold mb-4">Top Users by Tokens</h3>
             <ResponsiveContainer width="100%" height={220}>
@@ -173,7 +171,7 @@ export default function ReportPreview({ data, onClose }) {
             </ResponsiveContainer>
           </div>
 
-          {/* 3. Print Type */}
+          {/* Print Type */}
           <div ref={chart3Ref} className="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-2xl p-6 shadow-md">
             <h3 className="text-lg font-semibold mb-4">Color vs Grayscale</h3>
             <ResponsiveContainer width="100%" height={220}>
@@ -195,7 +193,7 @@ export default function ReportPreview({ data, onClose }) {
             </ResponsiveContainer>
           </div>
 
-          {/* 4. Printer Usage */}
+          {/* Printer Usage */}
           <div ref={chart4Ref} className="bg-gradient-to-br from-purple-50 to-indigo-50 rounded-2xl p-6 shadow-md">
             <h3 className="text-lg font-semibold mb-4">Printer Usage</h3>
             <ResponsiveContainer width="100%" height={220}>
@@ -219,7 +217,7 @@ export default function ReportPreview({ data, onClose }) {
             </ResponsiveContainer>
           </div>
 
-          {/* 5. Peak Hours */}
+          {/* Peak Hours */}
           <div ref={chart5Ref} className="bg-gradient-to-br from-orange-50 to-amber-50 rounded-2xl p-6 shadow-md">
             <h3 className="text-lg font-semibold mb-4">Peak Printing Hours</h3>
             <ResponsiveContainer width="100%" height={220}>
@@ -233,7 +231,7 @@ export default function ReportPreview({ data, onClose }) {
             </ResponsiveContainer>
           </div>
 
-          {/* 6. Live Status */}
+          {/* Live Status */}
           <div className="bg-gradient-to-br from-red-50 to-pink-50 rounded-2xl p-6 shadow-md">
             <h3 className="text-lg font-semibold mb-4">Live Status</h3>
             <div className="space-y-4 text-sm">

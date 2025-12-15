@@ -1,9 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "../supabaseClient"; 
 
-// THIS WHOLE COMPONENT NEEDS CLARIFICATION
-
-// Accept the 'user' prop from Profile.js
 export default function FeedbackCard({ feedback, setFeedback, user }) {
   const [rating, setRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
@@ -21,9 +18,6 @@ export default function FeedbackCard({ feedback, setFeedback, user }) {
       try {
         setLoadingActivity(true);
         setErrorMessage("");
-
-        // We need to join print_transaction with print_request
-        // to get the student_id and file_name.
         const { data, error } = await supabase
           .from("print_transaction")
           .select(
@@ -37,8 +31,8 @@ export default function FeedbackCard({ feedback, setFeedback, user }) {
             )
           `
           )
-          .eq("print_request.student_id", user.id) // Filter by user
-          .in("status", ["Collected", "Printed"]) // Show completed items
+          .eq("print_request.student_id", user.id) 
+          .in("status", ["Collected", "Printed"]) 
           .order("datetime_collected", { ascending: false, nullsFirst: true })
           .limit(3);
 
@@ -57,7 +51,7 @@ export default function FeedbackCard({ feedback, setFeedback, user }) {
     }
 
     fetchRecentActivity();
-  }, [user]); // Re-run if user prop changes
+  }, [user]); 
 
   // Handle the form submission
   const handleSubmit = async () => {
@@ -84,8 +78,8 @@ export default function FeedbackCard({ feedback, setFeedback, user }) {
     try {
       const { error } = await supabase.from("feedback").insert({
         transaction_id: mostRecentTransactionId,
-        rating: rating === 0 ? null : rating, // Use null if rating is 0
-        comment: feedback || null, // Use null if feedback is empty
+        rating: rating === 0 ? null : rating, 
+        comment: feedback || null, // null if feedback is empty
       });
 
       if (error) throw error;

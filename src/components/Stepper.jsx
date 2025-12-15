@@ -32,8 +32,8 @@ const Stepper = ({ steps, currentStep }) => {
                 className={`absolute top-4 left-1/2 right-[-50%] h-1 z-0`}
                 style={{
                   background: stepNum < currentStep
-                    ? "rgb(14 165 233)" // sky-500 color
-                    : "rgba(14, 165, 233, 0.2)", // transparent version
+                    ? "rgb(14 165 233)" 
+                    : "rgba(14, 165, 233, 0.2)", 
                 }}
               ></div>
             )}

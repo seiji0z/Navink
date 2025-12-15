@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 import { supabase } from "../../../supabaseClient";
 
 function QueueFilter({ onSearchChange, onFilterChange, onClear }) {
-  // State for dynamic options
   const [printerOptions, setPrinterOptions] = useState([]);
   const [locationOptions, setLocationOptions] = useState([]);
 
@@ -18,10 +17,8 @@ function QueueFilter({ onSearchChange, onFilterChange, onClear }) {
         if (error) throw error;
 
         if (data) {
-          // 1. Get Printer Names
           setPrinterOptions(data.map((p) => p.printer_name));
 
-          // 2. Get Unique Locations
           const uniqueLocations = [...new Set(data.map((p) => p.location))];
           setLocationOptions(uniqueLocations);
         }

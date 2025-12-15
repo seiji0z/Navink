@@ -15,7 +15,7 @@ const StepUploadPreview = ({ onNext }) => {
     const selected = e.target.files?.[0];
     if (!selected) return;
 
-    // Strict Validation: Check if file is PDF
+    // Check if file is PDF
     if (selected.type !== "application/pdf" && !selected.name.toLowerCase().endsWith(".pdf")) {
       alert("Only PDF files are allowed.");
       return;
@@ -27,7 +27,7 @@ const StepUploadPreview = ({ onNext }) => {
     setClassification("Analyzing...");
     setIsImagePrint(false);
 
-    // Remove "isImage" logic and go straight to PDF processing
+    // Remove "isImage" and go straight to PDF processing
     try {
       const loadingTask = pdfjs.getDocument(URL.createObjectURL(selected));
       const pdf = await loadingTask.promise;
@@ -37,7 +37,6 @@ const StepUploadPreview = ({ onNext }) => {
       setIsImagePrint(false);
       setClassification(pages === 1 ? "Single-page PDF" : "PDF Document");
 
-      // Optional: Smart image detection (Checks if the PDF is just a scanned image)
       try {
         const page = await pdf.getPage(1);
         const textContent = await page.getTextContent();

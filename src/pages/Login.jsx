@@ -9,11 +9,8 @@ function Login() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // This effect checks if the user is logged in
-  // and handles routing AFTER auth, including Google redirect.
   useEffect(() => {
     
-    // This is the core logic function that runs on any auth change
     const handleAuthChange = async (session) => {
       // If no session (user logged out), do nothing.
       if (!session) {
@@ -22,10 +19,10 @@ function Login() {
 
       // Get the authenticated user and their UUID
       const user = session.user;
-      const userId = user.id; // This is the UUID from auth.users
+      const userId = user.id; // UUID from auth.users
 
-      // Check if the user is in the Staff table
-      // We query by the 'user_id' (UUID) foreign key
+      // Is the user is in the Staff table
+      // queried by the 'user_id' (UUID) foreign key
       const { data: staffData } = await supabase
         .from('staff')
         .select('access_level') // Just check if a record exists
@@ -33,27 +30,23 @@ function Login() {
         .single();
 
       if (staffData) {
-        // User is Staff! Send to admin dashboard.
         navigate('/admin/home', { replace: true });
         return;
       }
 
-      // If not staff, check if they are an EXISTING Student
-      // We also query by the 'user_id' (UUID)
+      // If not staff, check if they are an existing Student
       const { data: studentData } = await supabase
         .from('student')
-        .select('user_id') // Just check if a record exists
+        .select('user_id') 
         .eq('user_id', userId)
         .single();
 
       if (studentData) {
-        // User is an existing Student! Send to student home.
         navigate('/home', { replace: true });
         return;
       }
 
-      // If NOT staff AND NOT existing student, it's a NEW user.
-      // We only auto-create profiles for Google sign-ins.
+      // If NOT staff AND NOT existing student, then NEW user.
       if (user.app_metadata.provider === "google") {
         const fullName = user.user_metadata?.full_name || user.user_metadata?.name || "New Student";
         const profilePhoto = user.user_metadata?.avatar_url || null;
@@ -66,8 +59,8 @@ function Login() {
             profile_photo: profilePhoto,
             email: user.email
           }, { 
-            onConflict: 'user_id',    // Check uniqueness on this column
-            ignoreDuplicates: true    // If exists, do nothing (don't overwrite)
+            onConflict: 'user_id',    
+            ignoreDuplicates: true   
           });
 
         if (insertError) {
@@ -79,13 +72,12 @@ function Login() {
           }
         }
 
-        // Go to student home either way
         navigate("/home", { replace: true });
         return;
       }
 
-      // Handle other cases (e.g., email/pass login for an unknown user)
-      // This user is authenticated but has no profile in 'staff' or 'student'.
+    
+      // If user is authenticated but has no profile in 'staff' or 'student'.
       alert('Login failed. Your account is not registered in the system. Please use Google to sign up or contact an administrator.');
       await supabase.auth.signOut();
       navigate('/login', { replace: true });
@@ -103,13 +95,12 @@ function Login() {
       handleAuthChange(session);
     });
 
-    // Cleanup the listener when the component unmounts
     return () => {
       subscription.unsubscribe();
     };
-  }, [navigate]); // Dependency array
+  }, [navigate]); 
 
-  // Handles email/password sign-in
+  // email/password sign-in handler
   const handleEmailSignIn = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -122,7 +113,6 @@ function Login() {
       if (error) {
         throw error;
       }
-      // The useEffect hook will handle the navigation
     } catch (error) {
       alert(error.message);
     } finally {
@@ -130,14 +120,13 @@ function Login() {
     }
   };
 
-  // Handles Google sign-in
+  // Google sign-in handler
   const signInWithGoogle = async () => {
     setLoading(true);
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          // Optional: You can request specific scopes if needed
         }
       });
       if (error) {
@@ -146,7 +135,6 @@ function Login() {
     } catch (error) {
       alert(error.message);
     } finally {
-      // Loading state will persist until redirect
       setLoading(true);
     }
   };
@@ -197,7 +185,7 @@ function Login() {
                   Password
                 </label>
                 <a
-                  href="#" // TODO: Implement password reset
+                  href="#"
                   className="text-xs text-sky-500 hover:underline font-medium"
                 >
                   Reset password

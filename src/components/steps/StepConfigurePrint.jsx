@@ -60,7 +60,6 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
 
   useEffect(() => {
     if (printRangeOption === "All Pages") {
-      // Creates array [1, 2, 3 ... totalPages]
       setSelectedPages(Array.from({ length: totalPages }, (_, i) => i + 1));
       setRangeError("");
     } else if (printRangeOption === "Select Pages" && customRange) {
@@ -75,7 +74,7 @@ const StepConfigurePrint = ({ onNext, onBack, data }) => {
     }
   }, [customRange, printRangeOption, totalPages]); // runs when totalPages changes
 
-  // === CALL BACKEND FOR TOKEN COST ===
+  // Backend call for token cost
   useEffect(() => {
     let isActive = true; 
 

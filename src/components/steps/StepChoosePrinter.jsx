@@ -1,4 +1,3 @@
-// src/components/steps/StepChoosePrinter.jsx
 import React, { useEffect, useState } from "react";
 import { supabase } from "../../supabaseClient";
 
@@ -30,16 +29,15 @@ const StepChoosePrinter = ({ onNext, onBack, data }) => {
   }, []);
 
   const handleNext = () => {
-    // 1. Check if user actually picked one
+    // Check if user picked one
     if (!selectedPrinter) {
       alert("Please select a printer from the list.");
       return;
     }
 
-    // 2. Pass the ID from the 'printer' table to the next step
+    // Pass the ID from the 'printer' table 
     onNext({
       ...data,
-      // This ID comes from the object you fetched from the 'printer' table
       selectedPrinterId: selectedPrinter.printer_id, 
       selectedPrinterName: selectedPrinter.printer_name
     });

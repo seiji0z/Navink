@@ -10,7 +10,7 @@ function Request() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Defined outside useEffect so we can call it if we ever need to refresh manually
+  // Defined outside useEffect so to make it callable if ever need to refresh manually
   const fetchRequests = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -40,17 +40,14 @@ function Request() {
           )
         `)
         .eq("status", "Pending")
-        // Note: Sort logic might vary based on your schema setup, 
-        // usually sorting by transaction_id desc is safer for "newest first"
         .order("transaction_id", { ascending: false });
 
       if (error) throw error;
 
       if (data) {
         const formattedRequests = data.map((transaction) => ({
-          // We need both IDs for different operations
-          id: transaction.print_request.request_id, // For RPC (Approve)
-          transaction_id: transaction.transaction_id, // For Update (Decline)
+          id: transaction.print_request.request_id, // RPC (Approve)
+          transaction_id: transaction.transaction_id, // Update (Decline)
           status: transaction.status,
           tokens_deducted: transaction.tokens_deducted, 
 
@@ -82,7 +79,6 @@ function Request() {
   }, [fetchRequests]);
 
 
-  // ✅ APPROVE: Uses the RPC function to Add to Queue + Approve Transaction
   const handleApprove = async (req) => {
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -99,7 +95,7 @@ function Request() {
 
       if (error) throw error;
 
-      // Success: Remove from UI immediately
+      // On success, remove from UI immediately
       setRequests((prev) => prev.filter((r) => r.transaction_id !== req.transaction_id));
       console.log(`✅ Request ${req.id} approved and queued.`);
 
@@ -110,7 +106,6 @@ function Request() {
   };
 
 
-  // ✅ DECLINE: Updates the Transaction status directly
   const handleDecline = async (req) => {
     if (!window.confirm("Are you sure you want to decline this request?")) return;
 
@@ -120,15 +115,15 @@ function Request() {
       const { error } = await supabase
         .from("print_transaction")
         .update({ 
-          status: "Declined", // Make sure this matches your DB Enum (e.g. 'Declined' or 'Cancelled')
+          status: "Declined", 
           issued_by: user.id,
-          datetime_approved: new Date().toISOString() // We use this field for decision time
+          datetime_approved: new Date().toISOString()
         })
-        .eq("transaction_id", req.transaction_id); // Use transaction_id, NOT request_id
+        .eq("transaction_id", req.transaction_id); 
 
       if (error) throw error;
 
-      // Success: Remove from UI immediately
+      // On success, remove from UI
       setRequests((prev) => prev.filter((r) => r.transaction_id !== req.transaction_id));
       console.log(`🚫 Request ${req.transaction_id} declined.`);
 

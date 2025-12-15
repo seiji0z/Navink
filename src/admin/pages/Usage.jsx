@@ -42,7 +42,6 @@ function Usage() {
     setLoading(false);
   }
 
-// Usage.jsx
 async function handleGenerate({
   type,
   dateRange,
@@ -64,7 +63,7 @@ async function handleGenerate({
   const name = `${type} - ${dateRange}${year ? " " + year : ""}`.trim();
 
   try {
-    // === MASTER QUERY — Gets everything we need ===
+    // Master query
 let query = supabase
   .from("print_request")
   .select(`
@@ -81,7 +80,7 @@ let query = supabase
     )
   `);
 
-    // === Date filtering (your existing logic — perfect) ===
+    // Date filter
     if (type === "Daily Summary" && selectedDate) {
       const start = `${selectedDate}T00:00:00`;
       const end = `${selectedDate}T23:59:59`;
@@ -120,10 +119,10 @@ let query = supabase
       return;
     }
 
-    // === Fetch current queue ===
+    // Fetch current queue
     const { data: queue } = await supabase.from("print_queue").select("queue_status");
 
-    // === Compute ALL analytics ===
+    // All analytics calculation
     const totalRequests = requests.length;
     const totalPages = requests.reduce((s, r) => s + (r.num_pages || 0) * (r.num_copies || 1), 0);
     const totalTokens = requests.reduce((s, r) => s + (r.print_transaction?.tokens_deducted || 0), 0);
@@ -182,7 +181,7 @@ let query = supabase
       queueCounts[status] = (queueCounts[status] || 0) + 1;
     });
 
-    // === SHOW ULTIMATE PREVIEW ===
+    // Master preview
     setPreviewData({
       title: name,
       period: `${dateRange}${year ? " " + year : ""}`,
@@ -220,7 +219,6 @@ let query = supabase
 async function handleDelete(report) {
   if (!window.confirm(`Delete "${report.name}"?`)) return;
 
-  // Use primary key instead of name!
   const { error: dbError } = await supabase
     .from("report")
     .delete()
@@ -280,7 +278,6 @@ return (
         </div>
       </main>
 
-      {/* THIS IS THE ONLY THING YOU WERE MISSING */}
       {previewData && (
         <ReportPreview
           data={previewData}

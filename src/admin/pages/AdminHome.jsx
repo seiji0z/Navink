@@ -38,17 +38,17 @@ function AdminHome() {
 
   return (
     <div className="fade-in flex h-screen bg-sky-100 overflow-hidden">
-      {/* Mobile hamburger button (phones only) */}
+      {/* Mobile hamburger button */}
       <button
         aria-label="Open sidebar"
         className="md:hidden fixed top-4 left-4 z-50 bg-white/90 text-sky-600 rounded-md p-2 shadow-md"
         onClick={() => setMobileOpen(true)}
       >
-        {/* Placeholder hamburger icon (replace with asset later) */}
+        {/* Placeholder hamburger icon */}
         <span className="text-xl">☰</span>
       </button>
 
-      {/* Sidebar (desktop and mobile overlay handled inside AdminSidebar) */}
+      {/* Sidebar */}
       <AdminSidebar
         isOpen={isOpen}
         setIsOpen={setIsOpen}

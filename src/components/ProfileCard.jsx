@@ -11,7 +11,7 @@ export default function ProfileCard() {
   const [saving, setSaving] = useState(false);
   const [courseOptions, setCourseOptions] = useState([]);
 
-  // Fetch user + student data
+  // Fetch user and the student data
   useEffect(() => {
     async function fetchProfile() {
       try {

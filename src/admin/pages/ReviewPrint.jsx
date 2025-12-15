@@ -36,7 +36,6 @@ function PrintRequest() {
     size: "Loading...", 
   });
 
-  // --- Get Admin User & File Preview URL ---
   useEffect(() => {
     const fetchAdmin = async () => {
       const { data: { user } } = await supabase.auth.getUser();
@@ -104,7 +103,7 @@ function PrintRequest() {
     tokenCost: request.tokens_deducted,
   };
   
-  // --- Download Logic ---
+  // Download code block
   const handleDownload = async () => {
     setLoading(true);
     const filePath = `${request.studentId}/${request.document}`;
@@ -127,7 +126,7 @@ function PrintRequest() {
     onDownload: handleDownload,
   }];
 
-  // --- APPROVE LOGIC (Updated for new RPC) ---
+  // Approve logic for RPC
   const handleApprove = async () => {
     if (!adminUser) return alert("Admin session missing. Please refresh.");
     if (!confirm("Approve this request and send to queue?")) return;
@@ -136,7 +135,6 @@ function PrintRequest() {
     setError(null);
 
     try {
-      // ✅ UPDATED: Removed p_transaction_id, using only p_request_id and p_admin_id
       const { error } = await supabase.rpc('approve_print_request', {
         p_request_id: request.id, 
         p_admin_id: adminUser.id
@@ -155,7 +153,7 @@ function PrintRequest() {
     }
   };
 
-  // --- DECLINE LOGIC (Correctly uses print_transaction) ---
+  // Decline logic
   const handleDecline = async () => {
     if (!adminUser) return alert("Admin session missing. Please refresh.");
     if (remarks.trim() === "" && !confirm("Decline without remarks?")) return;
@@ -165,19 +163,19 @@ function PrintRequest() {
     setError(null);
 
     try {
-      // 1. Update Transaction Status
+      // Update Transaction Status
       const { error: txError } = await supabase
         .from("print_transaction")
         .update({
           status: "Declined",
           issued_by: adminUser.id,
-          datetime_approved: new Date().toISOString() // Using this as 'decision time'
+          datetime_approved: new Date().toISOString() 
         })
-        .eq("transaction_id", request.transaction_id); // Use transaction_id
+        .eq("transaction_id", request.transaction_id);
 
       if (txError) throw txError;
 
-      // 2. Add Remarks to Request (Optional)
+      // Add Remarks to Request (Optional)
       if (remarks.trim() !== "") {
         await supabase
           .from("print_request")

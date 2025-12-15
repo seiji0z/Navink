@@ -1,14 +1,13 @@
 import React, { useState } from "react";
-import { supabase } from "../../../supabaseClient"; // Make sure path is correct
+import { supabase } from "../../../supabaseClient"; 
 import avatarPlaceholder from "../../../assets/icons/profile-icon.svg";
-import PrintJobTicketModal from "./PrintJobTicketModal"; // Import the modal
+import PrintJobTicketModal from "./PrintJobTicketModal"; 
 
 function QueueTable({ jobs, onStatusUpdate }) {
   // State for the modal
   const [selectedJob, setSelectedJob] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
-  // ✅ Badge color logic
   const getStatusBadge = (status) => {
     switch (status) {
       case "Printing": return "bg-sky-100 text-sky-700";
@@ -19,22 +18,18 @@ function QueueTable({ jobs, onStatusUpdate }) {
     }
   };
 
-  // 🟢 STEP 1: User clicks "Start" -> Open Modal
   const initiatePrintProcess = (job) => {
     setSelectedJob(job);
   };
 
-  // 🟢 STEP 2: User clicks "Open File" in Modal -> Fetch & Print
-// 🟢 STEP 2: User clicks "Open File" in Modal -> Fetch & Print
   const handleProceedToPrint = async () => {
     if (!selectedJob) return;
     
     setIsProcessing(true);
     try {
-      // Construct path: user_id/filename
       const filePath = `${selectedJob.student_id || selectedJob.student_uuid}/${selectedJob.file_name}`;
 
-      // 1. Get Signed URL
+      // Signed URL
       const { data, error } = await supabase.storage
         .from("print-files")
         .createSignedUrl(filePath, 60);
@@ -42,14 +37,13 @@ function QueueTable({ jobs, onStatusUpdate }) {
       if (error) throw error;
       if (!data?.signedUrl) throw new Error("File URL could not be generated");
 
-      // 2. Open File in New Tab
+      // File in New Tab
       window.open(data.signedUrl, "_blank");
 
-      // 3. Update Database Status to "Printing"
-      // ⚡ FIX: Added 'await' here so we wait for the DB to update & the list to refresh
+      // Update Database Status to "Printing"
       await onStatusUpdate(selectedJob.queue_id, "Printing");
 
-      // 4. Close Modal
+      // Close Modal
       setSelectedJob(null);
 
     } catch (err) {
@@ -60,14 +54,13 @@ function QueueTable({ jobs, onStatusUpdate }) {
     }
   };
 
-  // ✅ Desktop Actions
   const renderActions = (job) => {
     switch (job.queue_status) {
       case "Waiting":
         return (
           <>
             <button
-              onClick={() => initiatePrintProcess(job)} // CHANGED: Opens Modal
+              onClick={() => initiatePrintProcess(job)} 
               className="bg-green-600 hover:bg-green-700 text-white text-xs font-medium px-4 py-2 rounded-lg transition shadow-sm mr-2"
             >
               Start
@@ -84,7 +77,6 @@ function QueueTable({ jobs, onStatusUpdate }) {
       case "Printing":
         return (
           <>
-             {/* Allow re-opening instruction modal if needed */}
              <button
               onClick={() => initiatePrintProcess(job)} 
               className="bg-gray-500 hover:bg-gray-600 text-white text-xs font-medium px-4 py-2 rounded-lg transition shadow-sm mr-2"
@@ -124,14 +116,13 @@ function QueueTable({ jobs, onStatusUpdate }) {
     }
   };
 
-  // ✅ Mobile Actions
   const renderMobileActions = (job) => {
     switch (job.queue_status) {
       case "Waiting":
         return (
           <>
             <button
-              onClick={() => initiatePrintProcess(job)} // CHANGED: Opens Modal
+              onClick={() => initiatePrintProcess(job)} 
               className="flex-1 bg-green-600 hover:bg-green-700 text-white text-xs font-medium px-3 py-2 rounded-lg transition shadow-sm"
             >
               Start
@@ -145,7 +136,6 @@ function QueueTable({ jobs, onStatusUpdate }) {
           </>
         );
 
-      // ... existing cases for Printing, Completed, Cancelled remain the same ...
       case "Printing":
         return (
           <>
@@ -273,7 +263,6 @@ function QueueTable({ jobs, onStatusUpdate }) {
         </div>
       </div>
 
-      {/* RENDER MODAL HERE - OUTSIDE THE TABLE DIV */}
       {selectedJob && (
         <PrintJobTicketModal 
           job={selectedJob}

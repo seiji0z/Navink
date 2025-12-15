@@ -10,7 +10,6 @@ const StepReviewConfirm = ({ onBack, onNext, data, user, student: initialStudent
   const [calculating, setCalculating] = useState(true);
   const [error, setError] = useState(null);
 
-  // Always keep student record fresh
   useEffect(() => {
     const fetchStudent = async () => {
       if (!user) return;
@@ -26,7 +25,7 @@ const StepReviewConfirm = ({ onBack, onNext, data, user, student: initialStudent
     fetchStudent();
   }, [user]);
 
-  // === CALL BACKEND TO CALCULATE TOKENS ===
+  // backend call to calculate tokens
   useEffect(() => {
     const calculateTokens = async () => {
       if (!data) {
@@ -77,7 +76,7 @@ const StepReviewConfirm = ({ onBack, onNext, data, user, student: initialStudent
 
     onNext({
       ...data,
-      tokensUsed,        // now from backend
+      tokensUsed,
       student,
     });
   };

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 import printer from "../../../assets/icons/printer-icon.png";
 
-// Initialize Supabase client (adjust with your environment variables)
+// Supabase client
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const supabase = createClient(supabaseUrl, supabaseAnonKey);
@@ -33,7 +33,7 @@ function ActivePrintersCard() {
     // Initial fetch
     fetchPrinterData();
 
-    // Real-time updates using Supabase Realtime
+    // updates using Supabase Realtime
     const subscription = supabase
       .channel("printer-changes")
       .on(
@@ -43,7 +43,6 @@ function ActivePrintersCard() {
       )
       .subscribe();
 
-    // Cleanup subscription on unmount
     return () => {
       supabase.removeChannel(subscription);
     };

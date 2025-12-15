@@ -5,7 +5,7 @@ import QueueFilter from "../components/printQueue/QueueFilter";
 import QueueStats from "../components/printQueue/QueueStats";
 import QueueTable from "../components/printQueue/QueueTable";
 
-// --- 1. HELPER: Status Messages ---
+// Status message mapper
 const getConfirmMessage = (status) => {
   switch (status) {
     case "Waiting": return "Pause this print job (return to waiting)?";
@@ -15,7 +15,7 @@ const getConfirmMessage = (status) => {
   }
 };
 
-// --- 2. CUSTOM HOOK: Data Management ---
+// Custom hook for data management
 function useQueueData() {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -35,14 +35,11 @@ function useQueueData() {
 
   // Update Status Logic
   const updateStatus = async (queueId, newStatus) => {
-    // 1. Check if we need confirmation
-    // Note: We SKIP confirmation for "Printing" because the Modal already acted as the confirm.
     if (newStatus !== "Printing") {
       const msg = getConfirmMessage(newStatus);
       if (msg && !window.confirm(msg)) return;
     }
 
-    // 2. Call SQL Update
     const { error } = await supabase.rpc("update_queue_status", {
       p_queue_id: queueId,
       p_new_status: newStatus,
@@ -52,7 +49,6 @@ function useQueueData() {
       console.error("Error updating status:", error);
       alert("Failed to update status: " + error.message);
     } else {
-      // 3. Refresh Data Immediately
       await fetchQueue();
     }
   };
@@ -65,16 +61,12 @@ function useQueueData() {
   return { jobs, loading, updateStatus, refresh: fetchQueue };
 }
 
-// --- 3. MAIN COMPONENT ---
 function Queue() {
-  // Layout State
   const [isOpen, setIsOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  // Data State (Using Hook)
   const { jobs, updateStatus, refresh } = useQueueData();
 
-  // Filter State
   const [searchTerm, setSearchTerm] = useState("");
   const [filters, setFilters] = useState({
     status: "",
@@ -82,12 +74,10 @@ function Queue() {
     location: "",
   });
 
-  // --- MEMOIZED: Filter Logic ---
-  // Calculates filtered list on-the-fly without needing extra state
+  // Calculates filtered list 
   const filteredJobs = useMemo(() => {
     let result = [...jobs];
 
-    // 1. Search
     if (searchTerm) {
       const lower = searchTerm.toLowerCase();
       result = result.filter(
@@ -98,7 +88,6 @@ function Queue() {
       );
     }
 
-    // 2. Filters
     if (filters.status) {
       result = result.filter((job) => job.queue_status === filters.status);
     }
@@ -112,12 +101,10 @@ function Queue() {
     return result;
   }, [jobs, searchTerm, filters]);
 
-  // --- MEMOIZED: Stats Logic ---
   const stats = useMemo(() => {
     const counts = { Waiting: 0, Printing: 0, Completed: 0, Cancelled: 0 };
     
     jobs.forEach((row) => {
-      // Safety check in case DB returns a status not in our list
       if (counts[row.queue_status] !== undefined) {
         counts[row.queue_status]++;
       }
@@ -126,7 +113,6 @@ function Queue() {
     return [
       { label: "Waiting", value: counts.Waiting, color: "text-yellow-600" },
       { label: "Printing", value: counts.Printing, color: "text-sky-600" },
-      // Note: Completed/Cancelled are removed from queue, so these usually stay 0
       { label: "Completed", value: counts.Completed, color: "text-green-600" },
       { label: "Cancelled", value: counts.Cancelled, color: "text-red-600" },
     ];

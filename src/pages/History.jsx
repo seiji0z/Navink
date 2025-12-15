@@ -102,7 +102,6 @@ function HistoryPage() {
     }
   );
 
-  // Status Badge Helper
   const renderStatusBadge = (status) => {
     const config = {
       Pending: { color: "text-orange-700 bg-orange-100", icon: pendingIcon },

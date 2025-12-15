@@ -245,7 +245,7 @@ function AdminSidebar({ isOpen, setIsOpen, mobileOpen, setMobileOpen }) {
 
       {/* Mobile overlay sidebar (phones) */}
   <div className={`fixed inset-0 z-50 md:hidden flex items-stretch ${mobileOpen ? "pointer-events-auto" : "pointer-events-none"}`} aria-hidden={!mobileOpen}>
-        {/* Backdrop (fades in/out) */}
+        {/* Backdrop */}
         <div
           className={`fixed inset-0 bg-black/40 transition-opacity duration-300 ${
             mobileOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
@@ -253,7 +253,7 @@ function AdminSidebar({ isOpen, setIsOpen, mobileOpen, setMobileOpen }) {
           onClick={() => setMobileOpen(false)}
         />
 
-        {/* Sliding panel (translates in/out) */}
+        {/* Sliding panel */}
         <aside
           className={`relative text-white h-screen p-6 flex flex-col justify-between transition-transform duration-300 bg-navi w-64 transform ${
             mobileOpen ? "translate-x-0" : "-translate-x-full"

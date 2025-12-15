@@ -35,7 +35,7 @@ const TokenResetSettings = () => {
     setMessage({ type: "", text: "" });
 
     try {
-      // Call the RPC function we created in Step 1
+      // Call the RPC function
       const { error } = await supabase.rpc("reset_semester_tokens", {
         new_balance: resetAmount,
       });

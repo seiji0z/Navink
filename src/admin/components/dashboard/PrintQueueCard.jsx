@@ -13,14 +13,13 @@ function PrintQueueCard() {
     Cancelled: "text-red-600",
   };
 
-  // 🔹 Fetch print queue via SQL function (get_approved_queue)
+  // Fetch print queue via SQL function (get_approved_queue)
   const fetchQueue = async () => {
     setLoading(true);
     try {
       const { data, error } = await supabase.rpc("get_approved_queue");
       if (error) throw error;
 
-      // ✅ Use actual DB values (no forced updates)
       const formatted = data.map((item, index) => ({
         id: item.queue_id,
         jobId: `#${String(item.queue_position || index + 1).padStart(3, "0")}`,
@@ -37,7 +36,7 @@ function PrintQueueCard() {
     }
   };
 
-  // 🔹 Real-time subscription for queue updates
+  // Real-time subscription for queue updates
   useEffect(() => {
     fetchQueue();
 
@@ -73,7 +72,7 @@ function PrintQueueCard() {
         </Link>
       </div>
 
-      {/* Mobile list (no horizontal scrolling) */}
+      {/* Mobile list */}
       {loading ? (
         <p className="md:hidden text-gray-500 text-center">Loading print queue...</p>
       ) : queue.length === 0 ? (

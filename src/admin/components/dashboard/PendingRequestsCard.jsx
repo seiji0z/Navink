@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { supabase } from "../../../supabaseClient"; // ✅ adjust path if needed
+import { supabase } from "../../../supabaseClient"; 
 import files from "../../../assets/icons/file-icon.png";
 
 function PendingRequestsCard() {
@@ -8,7 +8,6 @@ function PendingRequestsCard() {
   useEffect(() => {
     fetchPendingCount();
 
-    // ✅ Optional: real-time updates if you want live changes
     const channel = supabase
       .channel("pending-requests-listener")
       .on(

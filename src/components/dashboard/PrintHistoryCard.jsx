@@ -19,12 +19,12 @@ function PrintHistory() {
       try {
         setLoading(true);
 
-        // ✅ Get the current logged-in user (via Supabase Auth)
+        // Get the current logged-in user (this is through Supabase Auth)
         const { data: { user }, error: userError } = await supabase.auth.getUser();
         if (userError) throw userError;
         if (!user) return;
 
-        // ✅ Query print requests + transactions for this student
+        // Query print requests + transactions for this student
         const { data, error } = await supabase
           .from("print_request")
           .select(`
@@ -42,7 +42,7 @@ function PrintHistory() {
 
         if (error) throw error;
 
-        // ✅ Flatten the structure for easy rendering
+        // Flatten the structure for easy rendering
         const formatted = data.map((item) => ({
           id: item.request_id,
           name: item.file_name,
