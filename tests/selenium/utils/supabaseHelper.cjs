@@ -3,15 +3,26 @@
  * Useful for verifying real database state alongside UI testing
  */
 
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '../.env') });
+
 const { createClient } = require('@supabase/supabase-js');
 
-const supabaseUrl = process.env.VITE_SUPABASE_URL;
-const supabaseKey = process.env.VITE_SUPABASE_ANON_KEY;
+let supabaseUrl = process.env.VITE_SUPABASE_URL;
+let supabaseKey = process.env.VITE_SUPABASE_ANON_KEY;
+
+// Debug logging
+if (!supabaseUrl || !supabaseKey) {
+  console.log('[Supabase] DEBUG: Attempting to load .env');
+  console.log('[Supabase] VITE_SUPABASE_URL:', supabaseUrl ? '✓ Loaded' : '✗ Missing');
+  console.log('[Supabase] VITE_SUPABASE_ANON_KEY:', supabaseKey ? '✓ Loaded' : '✗ Missing');
+}
 
 let supabaseClient = null;
+let authenticatedClient = null;
 
 /**
- * Initialize Supabase client for test verification
+ * Initialize Supabase client for test verification (anon key)
  * Call once before running database assertions
  */
 async function initializeSupabase() {
@@ -24,21 +35,74 @@ async function initializeSupabase() {
 }
 
 /**
+ * Initialize authenticated Supabase client using session
+ * This bypasses RLS restrictions for authenticated users
+ * @param {string} email
+ * @param {string} password
+ */
+async function initializeAuthenticatedSupabase(email, password) {
+  if (!supabaseUrl || !supabaseKey) {
+    throw new Error('Missing Supabase credentials');
+  }
+
+  const tempClient = createClient(supabaseUrl, supabaseKey);
+  
+  // Sign in to get authenticated session
+  const { data, error } = await tempClient.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  if (error) {
+    throw new Error(`Auth failed: ${error.message}`);
+  }
+
+  // Create authenticated client with the session
+  authenticatedClient = createClient(supabaseUrl, supabaseKey, {
+    global: {
+      headers: {
+        Authorization: `Bearer ${data.session.access_token}`
+      }
+    }
+  });
+
+  console.log('[Supabase] ✓ Authenticated client initialized for ' + email);
+  return authenticatedClient;
+}
+
+/**
  * Get a student's current token balance from database
+ * Uses authenticated client if available (for RLS-protected tables)
  * @param {string} userId - Supabase auth user ID
- * @returns {Promise<number>} Token balance
+ * @returns {Promise<number>} Token balance, returns null if student record doesn't exist
  */
 async function getStudentTokenBalance(userId) {
-  if (!supabaseClient) await initializeSupabase();
+  // Use authenticated client if available (better for RLS), otherwise use anon
+  const client = authenticatedClient || supabaseClient;
+  
+  if (!client) await initializeSupabase();
 
-  const { data, error } = await supabaseClient
+  const { data, error } = await client
     .from('student')
     .select('token_balance')
     .eq('user_id', userId)
     .single();
 
-  if (error) throw error;
-  return data?.token_balance ?? 0;
+  if (error) {
+    if (error.message.includes('No rows found')) {
+      console.log('[Token Balance] Student record not found for user: ' + userId);
+      return null;
+    }
+    console.log('[Token Balance] Query error:', error.message);
+    throw error;
+  }
+
+  // Return token balance if student exists, otherwise return null
+  if (data && data.token_balance !== undefined) {
+    return data.token_balance;
+  }
+  
+  return null;
 }
 
 /**
@@ -113,6 +177,7 @@ async function getFileFromStorage(bucketName, filePath) {
 
 module.exports = {
   initializeSupabase,
+  initializeAuthenticatedSupabase,
   getStudentTokenBalance,
   getPendingRequests,
   getPrintQueueJobs,
