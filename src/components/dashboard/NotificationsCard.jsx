@@ -133,7 +133,7 @@ function Notifications() {
               notif.status === "Approved"
                 ? "Your print request has been approved."
                 : notif.status === "Printed"
-                ? "Your document has been printed."
+                ? "Your document has been printed ready for pick up."
                 : notif.status === "Collected"
                 ? "You have collected your printed document."
                 : notif.status === "Cancelled"
