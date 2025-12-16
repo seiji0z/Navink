@@ -105,7 +105,7 @@ function PrintHistory() {
           className="text-lg sm:text-xl font-medium text-gray-500 pt-2"
           style={{ fontFamily: "Poppins-SemiBold, sans-serif" }}
         >
-          Print History
+          Prints
         </h3>
 
         <div className="text-right bg-blue-50 px-4 py-2 rounded-xl border border-blue-100">
