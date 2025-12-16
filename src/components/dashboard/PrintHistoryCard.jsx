@@ -10,9 +10,9 @@ function PrintHistory() {
     Approved: "text-sky-600",
     Printed: "text-blue-600",
     Collected: "text-green-600",
-    Cancelled: "text-red-600",
-    Complete: "text-green-600",
-  };
+    Cancelled: "text-gray-600",
+    Declined: "text-red-600",
+  };  
 
   const handleCancel = async (requestId) => {
     const isConfirmed = window.confirm(
@@ -22,9 +22,8 @@ function PrintHistory() {
     if (!isConfirmed) return;
 
     try {
-      // FIX 1: Update 'print_request' instead of 'print_transaction'
       const { error } = await supabase
-        .from("print_request") // Changed from print_transaction
+        .from("print_request") 
         .update({ status: "Cancelled" })
         .eq("request_id", requestId);
 
@@ -65,18 +64,16 @@ function PrintHistory() {
               tokens_deducted,
               status
             )
-          `) // Added 'status' above so we get the request status too
+          `) 
           .eq("student_id", user.id)
           .order("datetime_requested", { ascending: false });
 
         if (error) throw error;
 
         const formatted = data.map((item) => {
-          // FIX 3: Prioritize "Cancelled" from the request table, otherwise use transaction status
           const requestStatus = item.status; 
           const transactionStatus = item.print_transaction?.[0]?.status;
 
-          // If request is explicitly cancelled, show that. Otherwise fallback to transaction or Pending.
           const finalStatus = requestStatus === "Cancelled" 
             ? "Cancelled" 
             : (transactionStatus || requestStatus || "Pending");

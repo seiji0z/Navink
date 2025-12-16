@@ -106,6 +106,7 @@ function HistoryPage() {
     const config = {
       Pending: { color: "text-orange-700 bg-orange-100", icon: pendingIcon },
       Complete: { color: "text-green-700 bg-green-100", icon: completeIcon },
+      Cancelled: { color: "text-gray-600 bg-gray-200", icon: errorIcon },
       Default: { color: "text-red-700 bg-red-100", icon: errorIcon }
     };
 
